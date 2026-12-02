@@ -66,6 +66,7 @@ func main() {
 			MinScore: cfg.Bitmap.MinScore,
 		},
 		Licenses: licenses,
+		Game:     cfg.Game,
 	}, model, logger)
 
 	addr := *addrOverride

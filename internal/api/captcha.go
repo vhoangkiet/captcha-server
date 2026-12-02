@@ -75,12 +75,17 @@ func (s *Server) handleCaptcha(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) reply(w http.ResponseWriter, resp protocol.CaptchaResponse) {
-	plain, err := json.Marshal(resp)
+	s.replyWithKey(w, s.cfg.AESKey, resp)
+}
+
+// replyWithKey mã hoá JSON bằng key bất kỳ (mỗi action có key riêng).
+func (s *Server) replyWithKey(w http.ResponseWriter, key []byte, v any) {
+	plain, err := json.Marshal(v)
 	if err != nil {
 		http.Error(w, "encode error", http.StatusInternalServerError)
 		return
 	}
-	body, err := protocol.Encrypt(plain, s.cfg.AESKey)
+	body, err := protocol.Encrypt(plain, key)
 	if err != nil {
 		http.Error(w, "encrypt error", http.StatusInternalServerError)
 		return

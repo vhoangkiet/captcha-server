@@ -176,3 +176,143 @@ func TestUserInfoMissingUsername(t *testing.T) {
 		t.Fatalf("status=%d, mong đợi 400", resp.StatusCode)
 	}
 }
+
+// callAction gửi request theo đúng protocol msgType + key của từng action.
+// payload = nil nghĩa là body plain "get" (getDefaultData).
+func callAction(t *testing.T, ts *httptest.Server, action string, key []byte, payload any) map[string]any {
+	t.Helper()
+
+	var body []byte
+	if payload == nil {
+		body = []byte("get")
+	} else {
+		plain, err := json.Marshal(payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err = protocol.Encrypt(plain, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	req, err := http.NewRequest(http.MethodPost, ts.URL+"/", bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("msgType", action)
+	req.Header.Set("Content-Type", "application/json; charset=utf-8")
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("%s: %v", action, err)
+	}
+	defer resp.Body.Close()
+
+	enc, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dec, err := protocol.Decrypt(enc, key)
+	if err != nil {
+		t.Fatalf("%s: giải mã response: %v", action, err)
+	}
+	var out map[string]any
+	if err := json.Unmarshal(dec, &out); err != nil {
+		t.Fatalf("%s: JSON response: %v (%s)", action, err, dec)
+	}
+	return out
+}
+
+func TestGetDefaultData(t *testing.T) {
+	ts := newTestServer(t)
+
+	out := callAction(t, ts, "getDefaultData", []byte(protocol.DefaultKey), nil)
+	if out["version"] != "Avatar26118" {
+		t.Errorf("version=%v", out["version"])
+	}
+	if out["isEventSupport"] != true {
+		t.Errorf("isEventSupport=%v", out["isEventSupport"])
+	}
+	if out["listMap"] != "0" || out["listMenu"] != "Auto-0" {
+		t.Errorf("listMap=%v listMenu=%v", out["listMap"], out["listMenu"])
+	}
+	if _, ok := out["farmCodeData"].(map[string]any); !ok {
+		t.Errorf("farmCodeData phải là object, got %T", out["farmCodeData"])
+	}
+	if _, ok := out["eventMatchingNoti"].([]any); !ok {
+		t.Errorf("eventMatchingNoti phải là array, got %T", out["eventMatchingNoti"])
+	}
+}
+
+func TestGetPeriodCaptcha(t *testing.T) {
+	ts := newTestServer(t)
+	key := derivedKey("_getPeriodCaptcha")
+
+	out := callAction(t, ts, "getPeriodCaptcha", key, map[string]any{
+		"time": 1712345678901, "userName": "test",
+	})
+	if int64(out["time"].(float64)) != 1712345678901 {
+		t.Errorf("time=%v, phải echo đúng", out["time"])
+	}
+	if out["message"] == "" {
+		t.Error("message rỗng")
+	}
+}
+
+func TestGetFishing(t *testing.T) {
+	ts := newTestServer(t)
+	key := derivedKey("_getFishing")
+
+	out := callAction(t, ts, "getFishing", key, map[string]any{
+		"time": 1712345678902, "userName": "test",
+	})
+	if int64(out["time"].(float64)) != 1712345678902 {
+		t.Errorf("time=%v", out["time"])
+	}
+	if out["status"].(float64) != 1 {
+		t.Errorf("status=%v", out["status"])
+	}
+	if c, ok := out["color2"].([]any); !ok || len(c) != 3 {
+		t.Errorf("color2=%v", out["color2"])
+	}
+}
+
+func TestGetAvData(t *testing.T) {
+	ts := newTestServer(t)
+	key := derivedKey("_getAvData")
+
+	out := callAction(t, ts, "getAvData", key, map[string]any{
+		"time": 1712345678903,
+	})
+	if int64(out["time"].(float64)) != 1712345678903 {
+		t.Errorf("time=%v", out["time"])
+	}
+	if _, ok := out["english"].([]any); !ok {
+		t.Errorf("english phải là array, got %T", out["english"])
+	}
+	if _, ok := out["vietnam"].([]any); !ok {
+		t.Errorf("vietnam phải là array, got %T", out["vietnam"])
+	}
+}
+
+func TestSaveAvData(t *testing.T) {
+	ts := newTestServer(t)
+	key := derivedKey("_saveAvData")
+
+	out := callAction(t, ts, "saveAvData", key, map[string]any{
+		"time": 1712345678904, "question": "hello", "answer": "xin chào", "type": "vietnam",
+	})
+	if out["status"].(float64) != 1 {
+		t.Errorf("status=%v", out["status"])
+	}
+}
+
+func TestUnknownAction(t *testing.T) {
+	ts := newTestServer(t)
+
+	out := callAction(t, ts, "khongTonTai", []byte(protocol.DefaultKey), map[string]any{})
+	if out["status"].(float64) != 0 {
+		t.Errorf("status=%v, mong đợi 0", out["status"])
+	}
+}

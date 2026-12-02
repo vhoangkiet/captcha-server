@@ -13,5 +13,33 @@
     "ink_char": "0",
     "robust": false,
     "min_score": null
+  },
+  "game": {
+    "version": "Avatar26118",
+    "head_noti": "",
+    "main_noti": "Chúc bạn chơi game vui vẻ!",
+    "update_noti": "",
+    "is_event_support": true,
+    "is_auto_login": false,
+    "is_draw": false,
+    "list_npc": "",
+    "list_map": "0",
+    "list_menu": "Auto-0",
+    "list_block_users": "",
+    "roaming_time": 0,
+    "max_area": 0,
+    "delay_wheel": 0,
+    "rotate_code": 0,
+    "rotate_name": "",
+    "event_chat": "",
+    "fish_matching_noti": "",
+    "farm_code_data": {},
+    "event_matching_noti": [],
+    "fishing_status": 1,
+    "fishing_color2": [0, 0, 0],
+    "fishing_message": "Auto câu cá đã bật",
+    "period_captcha_message": "Captcha: không giới hạn",
+    "av_english": [],
+    "av_vietnam": []
   }
 }

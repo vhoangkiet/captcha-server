@@ -151,6 +151,48 @@ File `licenses.json` (tự tạo cạnh exe lần đầu chạy):
 - Sửa file **không cần restart**: server tự reload khi mtime đổi.
 - `valid` = đang bật **và** chưa hết hạn; `days_left` tự làm tròn lên, hết hạn = 0.
 
+## Giả lập backend upxu.net
+
+Server định tuyến theo header `msgType` (POST `/`):
+
+| `msgType` | Key AES | Request | Response |
+|---|---|---|---|
+| `deCaptcha` | key thô | JSON (AES) | `{status, captcha/message}` |
+| `getDefaultData` | key thô | plain `"get"` | cấu hình auto (xem dưới) |
+| `getPeriodCaptcha` | `md5hex("_getPeriodCaptcha")` | `{time,...}` | `{time, message}` |
+| `getFishing` | `md5hex("_getFishing")` | `{time,...}` | `{time, status, color2, message}` |
+| `getAvData` | `md5hex("_getAvData")` | `{time,...}` | `{time, english[], vietnam[]}` |
+| `saveAvData` | `md5hex("_saveAvData")` | `{time, question, answer, type}` | `{status}` |
+
+Quy tắc:
+
+- `getFishing` / `getPeriodCaptcha` / `getAvData` **bắt buộc echo lại `time`** đúng ms client gửi.
+- `getAvData`: `question`/`answer` server tự base64 từ config.
+- `getDefaultData`: `version` phải khớp `Mod-Version` của client (`Avatar26118`); `isEventSupport=true` thì client mới đọc phần còn lại.
+- `getPeriodCaptcha`/`getFishing`/`getAvData` dùng key = `md5hex("_tênAction")`, không phải key thô.
+
+Cấu hình trong `config.json` (mục `game`):
+
+```json
+"game": {
+  "version": "Avatar26118",
+  "main_noti": "Chúc bạn chơi game vui vẻ!",
+  "is_event_support": true,
+  "list_map": "0",
+  "list_menu": "Auto-0",
+  "fishing_status": 1,
+  "fishing_color2": [0, 0, 0],
+  "fishing_message": "Auto câu cá đã bật",
+  "period_captcha_message": "Captcha: không giới hạn",
+  "farm_code_data": {},
+  "event_matching_noti": [],
+  "av_english": [],
+  "av_vietnam": []
+}
+```
+
+> `list_map` phải là danh sách số (mặc định `"0"`), `list_menu` phải đúng dạng `"Tên-số"` — nếu để rỗng client sẽ lỗi parse.
+
 ## Kiểm thử
 
 ```bash

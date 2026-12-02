@@ -22,6 +22,7 @@ type Config struct {
 	RateLimitPerMin int
 	Bitmap          ocr.Config
 	Licenses        *license.Manager
+	Game            GameConfig
 }
 
 // Server là captcha service chạy local.
@@ -43,6 +44,7 @@ func New(cfg Config, model *ocr.Model, logger *log.Logger) *Server {
 	if logger == nil {
 		logger = log.New(io.Discard, "", 0)
 	}
+	cfg.Game = cfg.Game.Normalized()
 	return &Server{
 		cfg:      cfg,
 		model:    model,
@@ -58,7 +60,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.handleHealth)
 	mux.HandleFunc("GET /{$}", s.handleIndex)
-	mux.HandleFunc("POST /{$}", s.handleCaptcha)
+	mux.HandleFunc("POST /{$}", s.handleRootPost)
 	mux.HandleFunc("POST /deCaptcha", s.handleCaptcha)
 	mux.HandleFunc("GET /v1/user/info", s.handleUserInfo)
 	return s.recoverer(s.logRequests(mux))
@@ -110,6 +112,7 @@ Health check: <code>GET /healthz</code></p>
 			"POST /deCaptcha",
 			"GET /healthz",
 			"GET /v1/user/info?username=ten_tk",
+			"POST / (msgType: getDefaultData|getPeriodCaptcha|getFishing|getAvData|saveAvData)",
 		},
 	})
 }

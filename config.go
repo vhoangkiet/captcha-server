@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"captcha-server/internal/api"
 	"captcha-server/internal/protocol"
 )
 
@@ -20,16 +21,17 @@ type bitmapConfig struct {
 }
 
 type config struct {
-	Host               string       `json:"host"`
-	Port               int          `json:"port"`
-	AESKey             string       `json:"aes_key"`
-	LogDir             string       `json:"log_dir"`
-	SamplesDir         string       `json:"samples_dir"`
-	ModelPath          string       `json:"model_path"`
-	LicensesPath       string       `json:"licenses_path"`
-	SaveSamples        bool         `json:"save_samples"`
-	RateLimitPerMinute int          `json:"rate_limit_per_minute"`
-	Bitmap             bitmapConfig `json:"bitmap"`
+	Host               string         `json:"host"`
+	Port               int            `json:"port"`
+	AESKey             string         `json:"aes_key"`
+	LogDir             string         `json:"log_dir"`
+	SamplesDir         string         `json:"samples_dir"`
+	ModelPath          string         `json:"model_path"`
+	LicensesPath       string         `json:"licenses_path"`
+	SaveSamples        bool           `json:"save_samples"`
+	RateLimitPerMinute int            `json:"rate_limit_per_minute"`
+	Bitmap             bitmapConfig   `json:"bitmap"`
+	Game               api.GameConfig `json:"game"`
 }
 
 func defaultConfig() config {
@@ -47,6 +49,7 @@ func defaultConfig() config {
 			Height:  0,
 			InkChar: "0",
 		},
+		Game: api.DefaultGameConfig(),
 	}
 }
 
@@ -96,6 +99,7 @@ func loadConfig(path string) (config, error) {
 	if n := len([]byte(cfg.AESKey)); n != 16 && n != 24 && n != 32 {
 		return cfg, fmt.Errorf("aes_key phải dài 16/24/32 byte, hiện tại %d", n)
 	}
+	cfg.Game = cfg.Game.Normalized()
 	return cfg, nil
 }
 
