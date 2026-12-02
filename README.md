@@ -67,6 +67,7 @@ Captcha Server v0.1.0
 | `log_dir` | `logs` | Log theo ngày: `logs/server-YYYY-MM-DD.log`. |
 | `samples_dir` | `samples` | Nơi lưu cặp `(bitmap, kết quả)` để train lại. |
 | `model_path` | `captcha.bin` | File model; nếu không có sẽ dùng bản nhúng. |
+| `licenses_path` | `licenses.json` | File trạng thái chức năng (kim cương) cho API user-info. |
 | `save_samples` | `true` | Lưu sample mỗi lần giải thành công. |
 | `rate_limit_per_minute` | `600` | Giới hạn request/phút/IP. `-1` hoặc `0` = tắt. |
 | `bitmap.height` | `0` | `0` = tự dò chiều cao từ độ dài chuỗi (khuyên dùng). |
@@ -113,6 +114,42 @@ hoặc khi lỗi:
 `height` là ước số của độ dài chuỗi rồi dựng lại lưới pixel.
 
 Captcha hiện tại có dạng **3 chữ số + 1 tên số tiếng Việt** (ví dụ `247 bảy` → `2477`).
+
+## API trạng thái user (kim cương)
+
+`GET /v1/user/info?username=ten_tk`
+
+```json
+{
+  "username": "ten_tk",
+  "source": "user",
+  "diamond": {
+    "enabled": true,
+    "valid": true,
+    "expires_at": "2027-01-01T23:59:59+07:00",
+    "days_left": 29
+  },
+  "server_time": "2026-12-02T22:30:00+07:00"
+}
+```
+
+File `licenses.json` (tự tạo cạnh exe lần đầu chạy):
+
+```json
+{
+  "default": { "diamond": true, "days": 30 },
+  "users": {
+    "ten_tk": { "diamond": true, "expires_at": "2027-01-01" },
+    "bi_khoa": { "diamond": false }
+  }
+}
+```
+
+- User không có trong `users` → dùng `default`.
+- `days`: rolling — luôn báo còn đúng N ngày (tiện test).
+- `expires_at`: `"2027-01-01"` (hết hạn cuối ngày) hoặc RFC3339 (`"2027-01-01T23:59:59+07:00"`).
+- Sửa file **không cần restart**: server tự reload khi mtime đổi.
+- `valid` = đang bật **và** chưa hết hạn; `days_left` tự làm tròn lên, hết hạn = 0.
 
 ## Kiểm thử
 

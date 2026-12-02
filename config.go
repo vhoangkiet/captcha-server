@@ -26,6 +26,7 @@ type config struct {
 	LogDir             string       `json:"log_dir"`
 	SamplesDir         string       `json:"samples_dir"`
 	ModelPath          string       `json:"model_path"`
+	LicensesPath       string       `json:"licenses_path"`
 	SaveSamples        bool         `json:"save_samples"`
 	RateLimitPerMinute int          `json:"rate_limit_per_minute"`
 	Bitmap             bitmapConfig `json:"bitmap"`
@@ -39,6 +40,7 @@ func defaultConfig() config {
 		LogDir:             "logs",
 		SamplesDir:         "samples",
 		ModelPath:          "captcha.bin",
+		LicensesPath:       "licenses.json",
 		SaveSamples:        true,
 		RateLimitPerMinute: 600,
 		Bitmap: bitmapConfig{
@@ -83,6 +85,9 @@ func loadConfig(path string) (config, error) {
 	}
 	if strings.TrimSpace(cfg.ModelPath) == "" {
 		cfg.ModelPath = "captcha.bin"
+	}
+	if strings.TrimSpace(cfg.LicensesPath) == "" {
+		cfg.LicensesPath = "licenses.json"
 	}
 	if strings.TrimSpace(cfg.Bitmap.InkChar) == "" {
 		cfg.Bitmap.InkChar = "0"

@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"captcha-server/internal/license"
 	"captcha-server/internal/ocr"
 )
 
@@ -20,15 +21,17 @@ type Config struct {
 	SamplesDir      string
 	RateLimitPerMin int
 	Bitmap          ocr.Config
+	Licenses        *license.Manager
 }
 
 // Server là captcha service chạy local.
 type Server struct {
-	cfg     Config
-	model   *ocr.Model
-	logger  *log.Logger
-	limiter *ipLimiter
-	started time.Time
+	cfg      Config
+	model    *ocr.Model
+	logger   *log.Logger
+	limiter  *ipLimiter
+	licenses *license.Manager
+	started  time.Time
 
 	total  int64
 	solved int64
@@ -41,11 +44,12 @@ func New(cfg Config, model *ocr.Model, logger *log.Logger) *Server {
 		logger = log.New(io.Discard, "", 0)
 	}
 	return &Server{
-		cfg:     cfg,
-		model:   model,
-		logger:  logger,
-		limiter: newIPLimiter(cfg.RateLimitPerMin),
-		started: time.Now(),
+		cfg:      cfg,
+		model:    model,
+		logger:   logger,
+		limiter:  newIPLimiter(cfg.RateLimitPerMin),
+		licenses: cfg.Licenses,
+		started:  time.Now(),
 	}
 }
 
@@ -56,6 +60,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /{$}", s.handleIndex)
 	mux.HandleFunc("POST /{$}", s.handleCaptcha)
 	mux.HandleFunc("POST /deCaptcha", s.handleCaptcha)
+	mux.HandleFunc("GET /v1/user/info", s.handleUserInfo)
 	return s.recoverer(s.logRequests(mux))
 }
 
@@ -104,6 +109,7 @@ Health check: <code>GET /healthz</code></p>
 			"POST /",
 			"POST /deCaptcha",
 			"GET /healthz",
+			"GET /v1/user/info?username=ten_tk",
 		},
 	})
 }

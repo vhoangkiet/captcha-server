@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"captcha-server/internal/api"
+	"captcha-server/internal/license"
 	"captcha-server/internal/ocr"
 )
 
@@ -47,6 +48,11 @@ func main() {
 		fatal(fmt.Errorf("nạp model: %w", err))
 	}
 
+	licenses, err := license.Open(resolve(base, cfg.LicensesPath))
+	if err != nil {
+		fatal(fmt.Errorf("nạp licenses: %w", err))
+	}
+
 	inkChar := cfg.Bitmap.InkChar[0]
 	srvAPI := api.New(api.Config{
 		AESKey:          []byte(cfg.AESKey),
@@ -59,6 +65,7 @@ func main() {
 			Robust:   cfg.Bitmap.Robust,
 			MinScore: cfg.Bitmap.MinScore,
 		},
+		Licenses: licenses,
 	}, model, logger)
 
 	addr := *addrOverride
@@ -111,10 +118,12 @@ func printBanner(url, cfgPath, modelSrc string, m *ocr.Model, cfg config) {
 	fmt.Printf("  Log     : %s\n", resolve(filepath.Dir(cfgPath), cfg.LogDir))
 	fmt.Printf("  Samples : %s (save_samples=%v)\n",
 		resolve(filepath.Dir(cfgPath), cfg.SamplesDir), cfg.SaveSamples)
+	fmt.Printf("  License : %s\n", resolve(filepath.Dir(cfgPath), cfg.LicensesPath))
 	fmt.Printf("  Xác thực: đang MỞ (nhận mọi request)\n")
 	fmt.Println(strings.Repeat("-", 56))
 	fmt.Println("  POST / hoặc POST /deCaptcha   - giải captcha")
 	fmt.Println("  GET  /healthz                - kiểm tra sống")
+	fmt.Println("  GET  /v1/user/info?username= - trạng thái kim cương")
 	fmt.Println("  Ctrl+C để dừng.")
 	fmt.Println()
 }

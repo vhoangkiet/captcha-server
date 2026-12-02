@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"captcha-server/internal/license"
 	"captcha-server/internal/ocr"
 	"captcha-server/internal/protocol"
 )
@@ -28,11 +29,17 @@ func newTestServer(t *testing.T) *httptest.Server {
 		t.Fatalf("LoadBytes: %v", err)
 	}
 
+	lic, err := license.Open(filepath.Join(t.TempDir(), "licenses.json"))
+	if err != nil {
+		t.Fatalf("license.Open: %v", err)
+	}
+
 	s := New(Config{
 		AESKey:          []byte(protocol.DefaultKey),
 		SaveSamples:     false,
 		Bitmap:          ocr.Config{Height: 12, InkChar: '0'},
 		RateLimitPerMin: 0,
+		Licenses:        lic,
 	}, model, log.New(io.Discard, "", 0))
 
 	ts := httptest.NewServer(s.Handler())
@@ -130,5 +137,42 @@ func TestBadCiphertext(t *testing.T) {
 	}
 	if out.Status != 0 {
 		t.Fatalf("status=%d, mong đợi 0", out.Status)
+	}
+}
+
+func TestUserInfo(t *testing.T) {
+	ts := newTestServer(t)
+
+	resp, err := http.Get(ts.URL + "/v1/user/info?username=abc")
+	if err != nil {
+		t.Fatalf("GET: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status=%d", resp.StatusCode)
+	}
+
+	var info license.Info
+	if err := json.NewDecoder(resp.Body).Decode(&info); err != nil {
+		t.Fatalf("JSON: %v", err)
+	}
+	if info.Source != "default" {
+		t.Errorf("source=%q", info.Source)
+	}
+	if !info.Diamond.Enabled || !info.Diamond.Valid || info.Diamond.DaysLeft != 30 {
+		t.Errorf("diamond=%+v", info.Diamond)
+	}
+}
+
+func TestUserInfoMissingUsername(t *testing.T) {
+	ts := newTestServer(t)
+
+	resp, err := http.Get(ts.URL + "/v1/user/info")
+	if err != nil {
+		t.Fatalf("GET: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("status=%d, mong đợi 400", resp.StatusCode)
 	}
 }

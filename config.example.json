@@ -5,6 +5,7 @@
   "log_dir": "logs",
   "samples_dir": "samples",
   "model_path": "captcha.bin",
+  "licenses_path": "licenses.json",
   "save_samples": true,
   "rate_limit_per_minute": 600,
   "bitmap": {
