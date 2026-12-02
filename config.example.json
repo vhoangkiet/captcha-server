@@ -1,0 +1,16 @@
+{
+  "host": "127.0.0.1",
+  "port": 8686,
+  "aes_key": "k5NZbgYM1FCYJfFzBqkWiuRIpKQ2rWgb",
+  "log_dir": "logs",
+  "samples_dir": "samples",
+  "model_path": "captcha.bin",
+  "save_samples": true,
+  "rate_limit_per_minute": 600,
+  "bitmap": {
+    "height": 0,
+    "ink_char": "0",
+    "robust": false,
+    "min_score": null
+  }
+}

@@ -1,0 +1,182 @@
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"syscall"
+	"time"
+
+	"captcha-server/internal/api"
+	"captcha-server/internal/ocr"
+)
+
+const version = "0.1.0"
+
+func main() {
+	base := baseDir()
+	cfgPath := flag.String("config", filepath.Join(base, "config.json"), "đường dẫn tới config.json")
+	addrOverride := flag.String("addr", "", "ghi đè địa chỉ lắng nghe, ví dụ 127.0.0.1:8686")
+	openBrowser := flag.Bool("open", false, "mở trang trạng thái bằng trình duyệt khi khởi động")
+	flag.Parse()
+
+	cfgPathAbs, err := filepath.Abs(*cfgPath)
+	if err != nil {
+		fatal(err)
+	}
+	cfg, err := loadConfig(cfgPathAbs)
+	if err != nil {
+		fatal(err)
+	}
+
+	base = filepath.Dir(cfgPathAbs)
+	logger, closeLog := newLogger(resolve(base, cfg.LogDir))
+	defer closeLog()
+
+	modelPath := resolve(base, cfg.ModelPath)
+	model, modelSrc, err := loadModel(modelPath)
+	if err != nil {
+		fatal(fmt.Errorf("nạp model: %w", err))
+	}
+
+	inkChar := cfg.Bitmap.InkChar[0]
+	srvAPI := api.New(api.Config{
+		AESKey:          []byte(cfg.AESKey),
+		SaveSamples:     cfg.SaveSamples,
+		SamplesDir:      resolve(base, cfg.SamplesDir),
+		RateLimitPerMin: cfg.RateLimitPerMinute,
+		Bitmap: ocr.Config{
+			Height:   cfg.Bitmap.Height,
+			InkChar:  inkChar,
+			Robust:   cfg.Bitmap.Robust,
+			MinScore: cfg.Bitmap.MinScore,
+		},
+	}, model, logger)
+
+	addr := *addrOverride
+	if addr == "" {
+		addr = fmt.Sprintf("%s:%d", cfg.Host, cfg.Port)
+	}
+
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		fatal(fmt.Errorf("không mở được %s: %w", addr, err))
+	}
+	url := "http://" + displayAddr(ln.Addr().String())
+
+	printBanner(url, cfgPathAbs, modelSrc, model, cfg)
+
+	srv := &http.Server{
+		Handler:           srvAPI.Handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       90 * time.Second,
+	}
+
+	go func() {
+		sig := make(chan os.Signal, 1)
+		signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+		<-sig
+		fmt.Println("\nĐang dừng server...")
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(ctx)
+	}()
+
+	if *openBrowser {
+		openURL(url)
+	}
+
+	if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
+		fatal(err)
+	}
+}
+
+func printBanner(url, cfgPath, modelSrc string, m *ocr.Model, cfg config) {
+	fmt.Printf("Captcha Server v%s\n", version)
+	fmt.Println(strings.Repeat("-", 56))
+	fmt.Printf("  Địa chỉ : %s\n", url)
+	fmt.Printf("  Model   : %s (%dx%d chữ số, %dx%d chữ)\n",
+		modelSrc, m.GlyphW, m.GlyphH, m.LastW, m.GlyphH)
+	fmt.Printf("  Config  : %s\n", cfgPath)
+	fmt.Printf("  Log     : %s\n", resolve(filepath.Dir(cfgPath), cfg.LogDir))
+	fmt.Printf("  Samples : %s (save_samples=%v)\n",
+		resolve(filepath.Dir(cfgPath), cfg.SamplesDir), cfg.SaveSamples)
+	fmt.Printf("  Xác thực: đang MỞ (nhận mọi request)\n")
+	fmt.Println(strings.Repeat("-", 56))
+	fmt.Println("  POST / hoặc POST /deCaptcha   - giải captcha")
+	fmt.Println("  GET  /healthz                - kiểm tra sống")
+	fmt.Println("  Ctrl+C để dừng.")
+	fmt.Println()
+}
+
+func displayAddr(a string) string {
+	host, port, err := net.SplitHostPort(a)
+	if err != nil {
+		return a
+	}
+	if host == "" || host == "0.0.0.0" || host == "::" || host == "[::]" {
+		host = "127.0.0.1"
+	}
+	return net.JoinHostPort(host, port)
+}
+
+func openURL(url string) {
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "windows":
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+	case "darwin":
+		cmd = exec.Command("open", url)
+	default:
+		cmd = exec.Command("xdg-open", url)
+	}
+	_ = cmd.Start()
+}
+
+func baseDir() string {
+	if exe, err := os.Executable(); err == nil {
+		dir := filepath.Dir(exe)
+		// `go run` đặt binary trong thư mục tạm, dùng cwd cho tiện.
+		if !strings.Contains(dir, "go-build") {
+			return dir
+		}
+	}
+	if wd, err := os.Getwd(); err == nil {
+		return wd
+	}
+	return "."
+}
+
+func resolve(base, p string) string {
+	if p == "" {
+		return base
+	}
+	if filepath.IsAbs(p) {
+		return p
+	}
+	return filepath.Join(base, p)
+}
+
+func fatal(err error) {
+	fmt.Fprintln(os.Stderr, "LỖI:", err)
+	if isTerminal() {
+		fmt.Fprintln(os.Stderr, "Nhấn Enter để thoát...")
+		_, _ = fmt.Scanln()
+	}
+	os.Exit(1)
+}
+
+func isTerminal() bool {
+	fi, err := os.Stdin.Stat()
+	return err == nil && fi.Mode()&os.ModeCharDevice != 0
+}
