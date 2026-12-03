@@ -52,7 +52,7 @@ type GameConfig struct {
 func DefaultGameConfig() GameConfig {
 	return GameConfig{
 		Version:           "Avatar26118",
-		MainNoti:          "Chúc bạn chơi game vui vẻ!",
+		MainNoti:          "Chúc bạn cày cuốc vui vẻ! Nhớ giữ nick cẩn thận nhé!",
 		IsEventSupport:    true,
 		ListMap:           "0",
 		ListMenu:          "Auto-0",

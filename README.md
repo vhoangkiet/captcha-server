@@ -180,7 +180,7 @@ Cấu hình trong `config.json` (mục `game`):
 ```json
 "game": {
   "version": "Avatar26118",
-  "main_noti": "Chúc bạn chơi game vui vẻ!",
+  "main_noti": "Chúc bạn cày cuốc vui vẻ! Nhớ giữ nick cẩn thận nhé!",
   "is_event_support": true,
   "list_map": "0",
   "list_menu": "Auto-0",
