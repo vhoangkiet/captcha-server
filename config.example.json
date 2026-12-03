@@ -21,7 +21,7 @@
   "game": {
     "version": "Avatar26118",
     "head_noti": "",
-    "main_noti": "Chúc bạn chơi game vui vẻ!",
+    "main_noti": "Chúc bạn cày cuốc vui vẻ! Nhớ giữ nick cẩn thận nhé!",
     "update_noti": "",
     "is_event_support": true,
     "is_auto_login": false,
@@ -40,7 +40,11 @@
     "farm_code_data": {},
     "event_matching_noti": [],
     "fishing_status": 1,
-    "fishing_color2": [0, 0, 0],
+    "fishing_color2": [
+      0,
+      0,
+      0
+    ],
     "fishing_message": "Auto câu cá đã bật",
     "period_captcha_message": "Captcha: không giới hạn",
     "av_english": [],
