@@ -8,6 +8,9 @@
   "licenses_path": "licenses.json",
   "save_samples": true,
   "reply_mode": "guess",
+  "solver": "mlp",
+  "mlp_model_path": "mlp_model.bin",
+  "min_confidence": 0.98,
   "rate_limit_per_minute": 600,
   "bitmap": {
     "height": 0,

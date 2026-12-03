@@ -17,6 +17,7 @@ import (
 
 	"captcha-server/internal/api"
 	"captcha-server/internal/license"
+	"captcha-server/internal/mlp"
 	"captcha-server/internal/ocr"
 )
 
@@ -48,6 +49,16 @@ func main() {
 		fatal(fmt.Errorf("nạp model: %w", err))
 	}
 
+	var mlpModel *mlp.Model
+	mlpSrc := "off"
+	if cfg.Solver == "mlp" {
+		mlpModel, mlpSrc, err = loadMLP(resolve(base, cfg.MLPModelPath))
+		if err != nil {
+			fatal(fmt.Errorf("nạp model MLP: %w", err))
+		}
+		mlpModel.MinConfidence = float32(cfg.MinConfidence)
+	}
+
 	licenses, err := license.Open(resolve(base, cfg.LicensesPath))
 	if err != nil {
 		fatal(fmt.Errorf("nạp licenses: %w", err))
@@ -69,6 +80,7 @@ func main() {
 		Licenses:        licenses,
 		Game:            cfg.Game,
 		ReplyMode:       cfg.ReplyMode,
+		MLP:             mlpModel,
 	}, model, logger)
 
 	addr := *addrOverride
@@ -82,7 +94,7 @@ func main() {
 	}
 	url := "http://" + displayAddr(ln.Addr().String())
 
-	printBanner(url, cfgPathAbs, modelSrc, model, cfg)
+	printBanner(url, cfgPathAbs, modelSrc, mlpSrc, model, cfg)
 
 	srv := &http.Server{
 		Handler:           srvAPI.Handler(),
@@ -111,12 +123,17 @@ func main() {
 	}
 }
 
-func printBanner(url, cfgPath, modelSrc string, m *ocr.Model, cfg config) {
+func printBanner(url, cfgPath, modelSrc, mlpSrc string, m *ocr.Model, cfg config) {
 	fmt.Printf("Captcha Server v%s\n", version)
 	fmt.Println(strings.Repeat("-", 56))
 	fmt.Printf("  Địa chỉ : %s\n", url)
 	fmt.Printf("  Model   : %s (%dx%d chữ số, %dx%d chữ)\n",
 		modelSrc, m.GlyphW, m.GlyphH, m.LastW, m.GlyphH)
+	if cfg.Solver == "mlp" {
+		fmt.Printf("  Solver  : MLP (%s, min_conf=%.2f)\n", mlpSrc, cfg.MinConfidence)
+	} else {
+		fmt.Printf("  Solver  : NST template\n")
+	}
 	fmt.Printf("  Config  : %s\n", cfgPath)
 	fmt.Printf("  Log     : %s\n", resolve(filepath.Dir(cfgPath), cfg.LogDir))
 	fmt.Printf("  Samples : %s (save_samples=%v)\n",

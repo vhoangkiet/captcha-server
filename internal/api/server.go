@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"captcha-server/internal/license"
+	"captcha-server/internal/mlp"
 	"captcha-server/internal/ocr"
 )
 
@@ -23,6 +24,8 @@ type Config struct {
 	Bitmap          ocr.Config
 	Licenses        *license.Manager
 	Game            GameConfig
+	// MLP là model nhận dạng mới (ưu tiên nếu khác nil).
+	MLP *mlp.Model
 	// ReplyMode: "guess" (gửi đáp án), "skip" (không gửi, chỉ lưu mẫu),
 	// "disable" (lỗi thì trả status 0 để client chuyển nhập tay).
 	ReplyMode string
@@ -32,6 +35,7 @@ type Config struct {
 type Server struct {
 	cfg      Config
 	model    *ocr.Model
+	mlp      *mlp.Model
 	logger   *log.Logger
 	limiter  *ipLimiter
 	licenses *license.Manager
@@ -56,6 +60,7 @@ func New(cfg Config, model *ocr.Model, logger *log.Logger) *Server {
 	return &Server{
 		cfg:      cfg,
 		model:    model,
+		mlp:      cfg.MLP,
 		logger:   logger,
 		limiter:  newIPLimiter(cfg.RateLimitPerMin),
 		licenses: cfg.Licenses,

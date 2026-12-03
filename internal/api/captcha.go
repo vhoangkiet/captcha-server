@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"captcha-server/internal/mlp"
 	"captcha-server/internal/ocr"
 	"captcha-server/internal/protocol"
 )
@@ -61,6 +62,38 @@ func (s *Server) handleCaptcha(w http.ResponseWriter, r *http.Request) {
 			ip, req.UserName, len(req.CaptchaText))
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return
+	}
+
+	// Model MLP mới (có gating): ưu tiên nếu được cấu hình.
+	if s.mlp != nil {
+		text, conf, err := s.mlp.Solve(req.CaptchaText)
+		if err == nil {
+			atomic.AddInt64(&s.solved, 1)
+			s.saveSample(&req, &ocr.Result{Text: text, Width: 100, Height: 20, Score: int32(conf * 1000)})
+			s.logger.Printf("captcha ip=%s user=%q -> %s conf=%.3f (MLP, %s)",
+				ip, req.UserName, text, conf, time.Since(start).Round(time.Millisecond))
+			s.reply(w, protocol.CaptchaResponse{Status: 1, Captcha: text})
+			return
+		}
+		if errors.Is(err, mlp.ErrLowConfidence) {
+			atomic.AddInt64(&s.failed, 1)
+			s.saveSample(&req, nil)
+			s.logger.Printf("captcha ip=%s user=%q -> SKIP low confidence %.3f (MLP)",
+				ip, req.UserName, conf)
+			if s.cfg.ReplyMode == "disable" {
+				s.reply(w, protocol.CaptchaResponse{Status: 0, Message: "captcha không đủ rõ"})
+			} else {
+				w.WriteHeader(http.StatusServiceUnavailable)
+			}
+			return
+		}
+		if !errors.Is(err, mlp.ErrUnsupported) {
+			atomic.AddInt64(&s.failed, 1)
+			s.logger.Printf("captcha ip=%s user=%q -> MLP error: %v", ip, req.UserName, err)
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		// ErrUnsupported (bitmap khác 100x20) -> rơi xuống model cũ.
 	}
 
 	res, err := s.model.Solve(req.CaptchaText, s.cfg.Bitmap)

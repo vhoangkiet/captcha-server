@@ -30,6 +30,9 @@ type config struct {
 	LicensesPath       string         `json:"licenses_path"`
 	SaveSamples        bool           `json:"save_samples"`
 	ReplyMode          string         `json:"reply_mode"`
+	Solver             string         `json:"solver"`
+	MLPModelPath       string         `json:"mlp_model_path"`
+	MinConfidence      float64        `json:"min_confidence"`
 	RateLimitPerMinute int            `json:"rate_limit_per_minute"`
 	Bitmap             bitmapConfig   `json:"bitmap"`
 	Game               api.GameConfig `json:"game"`
@@ -46,6 +49,9 @@ func defaultConfig() config {
 		LicensesPath:       "licenses.json",
 		SaveSamples:        true,
 		ReplyMode:          "guess",
+		Solver:             "mlp",
+		MLPModelPath:       "mlp_model.bin",
+		MinConfidence:      0.98,
 		RateLimitPerMinute: 600,
 		Bitmap: bitmapConfig{
 			Height:  0,
@@ -98,6 +104,20 @@ func loadConfig(path string) (config, error) {
 	case "guess", "skip", "disable":
 	default:
 		cfg.ReplyMode = "guess"
+	}
+	if strings.TrimSpace(cfg.Solver) == "" {
+		cfg.Solver = "mlp"
+	}
+	switch cfg.Solver {
+	case "mlp", "nst":
+	default:
+		cfg.Solver = "mlp"
+	}
+	if strings.TrimSpace(cfg.MLPModelPath) == "" {
+		cfg.MLPModelPath = "mlp_model.bin"
+	}
+	if cfg.MinConfidence <= 0 || cfg.MinConfidence >= 1 {
+		cfg.MinConfidence = 0.98
 	}
 	if strings.TrimSpace(cfg.Bitmap.InkChar) == "" {
 		cfg.Bitmap.InkChar = "0"

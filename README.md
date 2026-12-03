@@ -70,6 +70,9 @@ Captcha Server v0.1.0
 | `licenses_path` | `licenses.json` | File trạng thái chức năng (kim cương) cho API user-info. |
 | `save_samples` | `true` | Lưu sample mỗi lần giải thành công. |
 | `reply_mode` | `guess` | `guess`: gửi đáp án; `skip`: **chỉ lưu mẫu, không gửi đáp án** (trả 503, auto vẫn bật); `disable`: lỗi thì trả `status: 0` để client chuyển nhập tay. |
+| `solver` | `mlp` | `mlp`: model mới (khuyến nghị); `nst`: model template cũ. |
+| `mlp_model_path` | `mlp_model.bin` | File model MLP (nếu không có sẽ dùng bản nhúng trong binary). |
+| `min_confidence` | `0.98` | Ngưỡng tin cậy. Dưới ngưỡng → trả 503 (bỏ qua), không gửi đáp án sai. |
 | `rate_limit_per_minute` | `600` | Giới hạn request/phút/IP. `-1` hoặc `0` = tắt. |
 | `bitmap.height` | `0` | `0` = tự dò chiều cao từ độ dài chuỗi (khuyên dùng). |
 | `bitmap.ink_char` | `"0"` | Ký tự đại diện pixel mực. Client LAPRO đánh dấu pixel đậm là `'0'`. |
@@ -193,6 +196,14 @@ Cấu hình trong `config.json` (mục `game`):
 ```
 
 > `list_map` phải là danh sách số (mặc định `"0"`), `list_menu` phải đúng dạng `"Tên-số"` — nếu để rỗng client sẽ lỗi parse.
+
+## Model MLP (mới)
+
+- File `mlp_model.bin` (~4 MB) chứa MLP train trên ~400 captcha thật + pseudo-label.
+- Preprocess: lọc noise, canh vị trí theo reference, cắt 3 slot số + 1 slot từ.
+- **Gating**: nếu một trong 4 ký tự có độ tin cậy < `min_confidence`, server trả **HTTP 503** (client báo lỗi, auto vẫn bật, không gửi pin sai). Chỉ gửi khi cả 4 ký tự đều chắc.
+- Trên tập holdout 40 ảnh mới: raw **82.5%**, gating 0.98 → giải **62.5%** với **96% đúng**.
+- Muốn tăng cover: thu thêm mẫu, gán nhãn, train lại MLP (xem `tools/`).
 
 ## Kiểm thử
 
