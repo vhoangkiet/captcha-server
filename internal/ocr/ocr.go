@@ -78,15 +78,13 @@ func (m *Model) Solve(bitmap string, cfg Config) (*Result, error) {
 }
 
 func (m *Model) candidates(n, height int) ([]candidate, error) {
-	if height > 0 {
-		if n%height != 0 {
-			return nil, ErrNoSolution
-		}
+	// Nếu height cấu hình không chia hết độ dài bitmap (client đổi độ phân giải),
+	// fallback sang tự dò thay vì báo lỗi.
+	if height > 0 && n%height == 0 {
 		w := n / height
-		if w < 10 {
-			return nil, ErrNoSolution
+		if w >= 10 {
+			return []candidate{{w: w, h: height}}, nil
 		}
-		return []candidate{{w: w, h: height}}, nil
 	}
 
 	var out []candidate

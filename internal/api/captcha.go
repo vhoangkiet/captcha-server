@@ -67,8 +67,8 @@ func (s *Server) handleCaptcha(w http.ResponseWriter, r *http.Request) {
 
 	atomic.AddInt64(&s.solved, 1)
 	s.saveSample(&req, res)
-	s.logger.Printf("captcha ip=%s user=%q %dx%d -> %s score=%d (%s)",
-		ip, req.UserName, res.Width, res.Height, res.Text, res.Score,
+	s.logger.Printf("captcha ip=%s user=%q %dx%d len=%d -> %s score=%d (%s)",
+		ip, req.UserName, res.Width, res.Height, len(req.CaptchaText), res.Text, res.Score,
 		time.Since(start).Round(time.Millisecond))
 
 	s.reply(w, protocol.CaptchaResponse{Status: 1, Captcha: res.Text})

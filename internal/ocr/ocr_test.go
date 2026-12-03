@@ -66,3 +66,21 @@ func TestRejectEmpty(t *testing.T) {
 		t.Fatal("mong đợi lỗi với bitmap rỗng")
 	}
 }
+
+// Nếu config height không chia hết độ dài bitmap (client đổi độ phân giải),
+// Solve phải fallback sang tự dò.
+func TestFallbackHeight(t *testing.T) {
+	model := loadTestModel(t)
+
+	raw, err := os.ReadFile("testdata/1234_25.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := model.Solve(strings.TrimSpace(string(raw)), Config{Height: 20, InkChar: '0'})
+	if err != nil {
+		t.Fatalf("Solve: %v", err)
+	}
+	if res.Text != "1234" {
+		t.Fatalf("got=%s want=1234 (w=%d h=%d)", res.Text, res.Width, res.Height)
+	}
+}
