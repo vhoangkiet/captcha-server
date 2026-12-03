@@ -55,7 +55,7 @@ func (s *Server) handleCaptcha(w http.ResponseWriter, r *http.Request) {
 
 	// Chế độ thu mẫu: chỉ lưu ảnh, KHÔNG gửi đáp án nào lên game.
 	// Trả 503 để client rơi vào vh.J() (báo lỗi, auto vẫn bật, không tính pin sai).
-	if s.cfg.ReplyMode == "skip" {
+	if s.cfg.ReplyMode == "skip" || s.cfg.ReplyMode == "collect" {
 		atomic.AddInt64(&s.failed, 1)
 		s.saveSample(&req, nil)
 		s.logger.Printf("captcha ip=%s user=%q len=%d -> SKIP (collect-only)",

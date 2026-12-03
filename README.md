@@ -33,6 +33,32 @@ CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o d
 
 ## Chạy
 
+**Cách nhanh nhất:** double-click `menu.sh` (chọn *Run in Terminal*) hoặc:
+
+```bash
+./menu.sh
+```
+
+Menu cho chọn:
+
+1. Chạy server (giải captcha)
+2. Chạy chế độ **thu mẫu** (không gửi đáp án)
+3. Đổi `min_confidence`
+4. Đổi `reply_mode`
+5. Đổi cổng
+6. Xem log
+7. Thống kê captcha đã thu
+8. Dừng server
+
+Hoặc chạy trực tiếp:
+
+```bash
+./run.sh                      # 127.0.0.1:80
+./run.sh --collect            # chỉ thu mẫu captcha
+./run.sh 127.0.0.1:8686       # đổi cổng
+./run.sh --collect 127.0.0.1:8686
+```
+
 Double-click `captcha-server.exe` (Windows) hoặc:
 
 ```bash
@@ -42,6 +68,44 @@ Double-click `captcha-server.exe` (Windows) hoặc:
 # mở trang trạng thái:
 ./captcha-server -open
 ```
+
+## Tự bind `upxu.net` → localhost
+
+Không cần sửa `/etc/hosts` tay.
+
+**Linux:**
+
+```bash
+./run.sh --bind              # bind khi chạy, tự unbind khi Ctrl+C
+./run.sh --bind --collect    # bind + chế độ thu mẫu
+```
+
+Hoặc trong `./menu.sh` chọn **9) Bind** / **10) Unbind** / **11) Kiểm tra**.
+
+**Windows:**
+
+- Double-click `run.bat` (tự xin quyền Administrator, bind → chạy → unbind).
+- Double-click `collect.bat` để chạy chế độ thu mẫu.
+- Hoặc chạy tay bằng Administrator:
+
+```bat
+dist\captcha-server.exe -hosts-bind
+dist\captcha-server.exe -addr 127.0.0.1:80
+dist\captcha-server.exe -hosts-unbind
+```
+
+Các lệnh liên quan:
+
+```bash
+captcha-server -hosts-bind     # thêm 127.0.0.1 upxu.net (cần root/admin)
+captcha-server -hosts-unbind   # xoá dòng do tool thêm
+captcha-server -hosts-status   # kiểm tra đã bind chưa
+captcha-server -bind           # tự bind khi chạy + unbind khi thoát
+```
+
+- File hosts được backup lần đầu thành `hosts.captcha-backup`.
+- Tool chỉ thêm/xoá dòng có marker `# captcha-server`, không đụng dòng khác.
+- Cần quyền root (Linux) / Administrator (Windows).
 
 Lần đầu chạy sẽ tự tạo `config.json` cạnh file chạy:
 
@@ -69,7 +133,7 @@ Captcha Server v0.1.0
 | `model_path` | `captcha.bin` | File model; nếu không có sẽ dùng bản nhúng. |
 | `licenses_path` | `licenses.json` | File trạng thái chức năng (kim cương) cho API user-info. |
 | `save_samples` | `true` | Lưu sample mỗi lần giải thành công. |
-| `reply_mode` | `guess` | `guess`: gửi đáp án; `skip`: **chỉ lưu mẫu, không gửi đáp án** (trả 503, auto vẫn bật); `disable`: lỗi thì trả `status: 0` để client chuyển nhập tay. |
+| `reply_mode` | `guess` | `guess`: gửi đáp án; `collect`/`skip`: **chỉ lưu mẫu, không gửi đáp án** (trả 503, auto vẫn bật); `disable`: lỗi thì trả `status: 0` để client chuyển nhập tay. |
 | `solver` | `mlp` | `mlp`: model mới (khuyến nghị); `nst`: model template cũ. |
 | `mlp_model_path` | `mlp_model.bin` | File model MLP (nếu không có sẽ dùng bản nhúng trong binary). |
 | `min_confidence` | `0.98` | Ngưỡng tin cậy. Dưới ngưỡng → trả 503 (bỏ qua), không gửi đáp án sai. |
@@ -203,7 +267,31 @@ Cấu hình trong `config.json` (mục `game`):
 - Preprocess: lọc noise, canh vị trí theo reference, cắt 3 slot số + 1 slot từ.
 - **Gating**: nếu một trong 4 ký tự có độ tin cậy < `min_confidence`, server trả **HTTP 503** (client báo lỗi, auto vẫn bật, không gửi pin sai). Chỉ gửi khi cả 4 ký tự đều chắc.
 - Trên tập holdout 40 ảnh mới: raw **82.5%**, gating 0.98 → giải **62.5%** với **96% đúng**.
-- Muốn tăng cover: thu thêm mẫu, gán nhãn, train lại MLP (xem `tools/`).
+- Muốn tăng cover: thu thêm mẫu, gán nhãn, train lại MLP.
+
+## Thu mẫu & train lại
+
+```bash
+# 1. Thu mẫu (không gửi đáp án)
+./run.sh --collect
+
+# 2. Tạo contact sheet để gán nhãn
+python3 tools/make_sheets.py --count 400 --start 11
+
+# 3. Gộp nhãn
+python3 tools/merge_labels.py
+
+# 4. Train
+python3 tools/train_mlp.py --epochs 110 --out tools/model.npz
+
+# 5. Xuất model
+python3 tools/export_model.py --model tools/model.npz --out mlp_model.bin
+
+# 6. Build lại
+./build.sh
+```
+
+Chi tiết đầy đủ: [`docs/TRAINING.md`](docs/TRAINING.md).
 
 ## Kiểm thử
 

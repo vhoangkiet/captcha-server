@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"captcha-server/internal/api"
+	"captcha-server/internal/hosts"
 	"captcha-server/internal/license"
 	"captcha-server/internal/mlp"
 	"captcha-server/internal/ocr"
@@ -28,7 +29,46 @@ func main() {
 	cfgPath := flag.String("config", filepath.Join(base, "config.json"), "đường dẫn tới config.json")
 	addrOverride := flag.String("addr", "", "ghi đè địa chỉ lắng nghe, ví dụ 127.0.0.1:8686")
 	openBrowser := flag.Bool("open", false, "mở trang trạng thái bằng trình duyệt khi khởi động")
+	collectOnly := flag.Bool("collect", false, "chế độ chỉ thu mẫu captcha (không gửi đáp án)")
+	hostsBind := flag.Bool("hosts-bind", false, "thêm domain -> 127.0.0.1 vào hosts rồi thoát (cần root/admin)")
+	hostsUnbind := flag.Bool("hosts-unbind", false, "xoá domain khỏi hosts rồi thoát (cần root/admin)")
+	hostsStatus := flag.Bool("hosts-status", false, "in trạng thái bind hosts rồi thoát")
+	autoBind := flag.Bool("bind", false, "tự bind hosts khi chạy và unbind khi thoát")
+	domain := flag.String("domain", "upxu.net", "domain cần bind vào hosts")
 	flag.Parse()
+
+	if *hostsStatus {
+		ok, err := hosts.IsBound(*domain)
+		if err != nil {
+			fatal(err)
+		}
+		if ok {
+			fmt.Printf("%s đang được bind -> 127.0.0.1 (%s)\n", *domain, hosts.Path())
+		} else {
+			fmt.Printf("%s CHƯA bind (%s)\n", *domain, hosts.Path())
+		}
+		return
+	}
+	if *hostsBind {
+		if err := hosts.Bind(*domain); err != nil {
+			fatal(err)
+		}
+		fmt.Printf("Đã bind %s -> 127.0.0.1 (%s)\n", *domain, hosts.Path())
+		return
+	}
+	if *hostsUnbind {
+		if err := hosts.Unbind(*domain); err != nil {
+			fatal(err)
+		}
+		fmt.Printf("Đã unbind %s (%s)\n", *domain, hosts.Path())
+		return
+	}
+	if *autoBind {
+		if err := hosts.Bind(*domain); err != nil {
+			fatal(fmt.Errorf("bind hosts: %w", err))
+		}
+		defer func() { _ = hosts.Unbind(*domain) }()
+	}
 
 	cfgPathAbs, err := filepath.Abs(*cfgPath)
 	if err != nil {
@@ -37,6 +77,9 @@ func main() {
 	cfg, err := loadConfig(cfgPathAbs)
 	if err != nil {
 		fatal(err)
+	}
+	if *collectOnly {
+		cfg.ReplyMode = "collect"
 	}
 
 	base = filepath.Dir(cfgPathAbs)
@@ -133,6 +176,9 @@ func printBanner(url, cfgPath, modelSrc, mlpSrc string, m *ocr.Model, cfg config
 		fmt.Printf("  Solver  : MLP (%s, min_conf=%.2f)\n", mlpSrc, cfg.MinConfidence)
 	} else {
 		fmt.Printf("  Solver  : NST template\n")
+	}
+	if cfg.ReplyMode == "collect" || cfg.ReplyMode == "skip" {
+		fmt.Printf("  Chế độ  : THU MẪU (chỉ lưu captcha, không gửi đáp án)\n")
 	}
 	fmt.Printf("  Config  : %s\n", cfgPath)
 	fmt.Printf("  Log     : %s\n", resolve(filepath.Dir(cfgPath), cfg.LogDir))

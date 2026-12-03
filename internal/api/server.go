@@ -53,7 +53,7 @@ func New(cfg Config, model *ocr.Model, logger *log.Logger) *Server {
 	}
 	cfg.Game = cfg.Game.Normalized()
 	switch cfg.ReplyMode {
-	case "guess", "skip", "disable":
+	case "guess", "skip", "disable", "collect":
 	default:
 		cfg.ReplyMode = "guess"
 	}

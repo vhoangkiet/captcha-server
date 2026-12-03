@@ -101,7 +101,7 @@ func loadConfig(path string) (config, error) {
 		cfg.LicensesPath = "licenses.json"
 	}
 	switch cfg.ReplyMode {
-	case "guess", "skip", "disable":
+	case "guess", "skip", "disable", "collect":
 	default:
 		cfg.ReplyMode = "guess"
 	}
