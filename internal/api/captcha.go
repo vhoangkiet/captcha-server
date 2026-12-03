@@ -52,16 +52,33 @@ func (s *Server) handleCaptcha(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Chế độ thu mẫu: chỉ lưu ảnh, KHÔNG gửi đáp án nào lên game.
+	// Trả 503 để client rơi vào vh.J() (báo lỗi, auto vẫn bật, không tính pin sai).
+	if s.cfg.ReplyMode == "skip" {
+		atomic.AddInt64(&s.failed, 1)
+		s.saveSample(&req, nil)
+		s.logger.Printf("captcha ip=%s user=%q len=%d -> SKIP (collect-only)",
+			ip, req.UserName, len(req.CaptchaText))
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+
 	res, err := s.model.Solve(req.CaptchaText, s.cfg.Bitmap)
 	if err != nil {
 		atomic.AddInt64(&s.failed, 1)
+		s.saveSample(&req, nil)
 		msg := "không giải được captcha"
 		if errors.Is(err, ocr.ErrLowConfidence) {
 			msg = "captcha không đủ rõ"
 		}
 		s.logger.Printf("captcha ip=%s user=%q len=%d -> FAIL (%v)",
 			ip, req.UserName, len(req.CaptchaText), err)
-		s.reply(w, protocol.CaptchaResponse{Status: 0, Message: msg})
+
+		if s.cfg.ReplyMode == "disable" {
+			s.reply(w, protocol.CaptchaResponse{Status: 0, Message: msg})
+		} else {
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
 		return
 	}
 
@@ -100,6 +117,7 @@ func (s *Server) replyError(w http.ResponseWriter, msg string) {
 }
 
 // saveSample lưu cặp (bitmap, kết quả) để sau này đánh giá / train lại model.
+// res == nil nghĩa là chưa giải (collect-only), chỉ lưu ảnh.
 func (s *Server) saveSample(req *protocol.CaptchaRequest, res *ocr.Result) {
 	if !s.cfg.SaveSamples || s.cfg.SamplesDir == "" {
 		return
@@ -110,11 +128,17 @@ func (s *Server) saveSample(req *protocol.CaptchaRequest, res *ocr.Result) {
 		return
 	}
 
+	width, height, text, score := 0, 0, "", int32(0)
+	if res != nil {
+		width, height, text, score = res.Width, res.Height, res.Text, res.Score
+	}
+
 	payload := struct {
 		Time     string `json:"time"`
 		UserName string `json:"userName"`
 		Platform string `json:"platform"`
 		Provider string `json:"providerAndClientType"`
+		Length   int    `json:"len"`
 		Width    int    `json:"width"`
 		Height   int    `json:"height"`
 		Text     string `json:"text"`
@@ -125,10 +149,11 @@ func (s *Server) saveSample(req *protocol.CaptchaRequest, res *ocr.Result) {
 		UserName: req.UserName,
 		Platform: req.Platform,
 		Provider: req.ProviderAndClientType,
-		Width:    res.Width,
-		Height:   res.Height,
-		Text:     res.Text,
-		Score:    res.Score,
+		Length:   len(req.CaptchaText),
+		Width:    width,
+		Height:   height,
+		Text:     text,
+		Score:    score,
 		Bitmap:   req.CaptchaText,
 	}
 
@@ -136,7 +161,11 @@ func (s *Server) saveSample(req *protocol.CaptchaRequest, res *ocr.Result) {
 	if err != nil {
 		return
 	}
-	name := fmt.Sprintf("%d_%s_%s.json", time.Now().UnixNano(), safeName(req.UserName), res.Text)
+	suffix := text
+	if suffix == "" {
+		suffix = "raw"
+	}
+	name := fmt.Sprintf("%d_%s_%s.json", time.Now().UnixNano(), safeName(req.UserName), suffix)
 	if err := os.WriteFile(filepath.Join(dir, name), b, 0o644); err != nil {
 		s.logger.Printf("không ghi được sample: %v", err)
 	}

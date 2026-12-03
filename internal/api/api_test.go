@@ -316,3 +316,63 @@ func TestUnknownAction(t *testing.T) {
 		t.Errorf("status=%v, mong đợi 0", out["status"])
 	}
 }
+
+func TestSkipModeCollectsWithoutAnswer(t *testing.T) {
+	modelBytes, err := os.ReadFile("../../captcha.bin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	model, err := ocr.LoadBytes(modelBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lic, err := license.Open(filepath.Join(t.TempDir(), "licenses.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dir := t.TempDir()
+	s := New(Config{
+		AESKey:      []byte(protocol.DefaultKey),
+		SaveSamples: true,
+		SamplesDir:  dir,
+		ReplyMode:   "skip",
+		Bitmap:      ocr.Config{Height: 12, InkChar: '0'},
+		Licenses:    lic,
+	}, model, log.New(io.Discard, "", 0))
+
+	ts := httptest.NewServer(s.Handler())
+	defer ts.Close()
+
+	bitmap, _ := loadFixture(t, "../ocr/testdata/1234_*.txt")
+	plain, err := json.Marshal(protocol.CaptchaRequest{CaptchaText: bitmap, UserName: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := protocol.Encrypt(plain, []byte(protocol.DefaultKey))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err := http.NewRequest(http.MethodPost, ts.URL+"/", bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("msgType", "deCaptcha")
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("status=%d, mong đợi 503", resp.StatusCode)
+	}
+
+	files, err := filepath.Glob(filepath.Join(dir, "*", "*.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) == 0 {
+		t.Fatal("skip mode phải lưu sample")
+	}
+}

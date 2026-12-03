@@ -53,20 +53,22 @@ func main() {
 		fatal(fmt.Errorf("nạp licenses: %w", err))
 	}
 
-	inkChar := cfg.Bitmap.InkChar[0]
+	bitmapCfg := ocr.Config{
+		Height:   cfg.Bitmap.Height,
+		InkChar:  cfg.Bitmap.InkChar[0],
+		Robust:   cfg.Bitmap.Robust,
+		MinScore: cfg.Bitmap.MinScore,
+	}
+
 	srvAPI := api.New(api.Config{
 		AESKey:          []byte(cfg.AESKey),
 		SaveSamples:     cfg.SaveSamples,
 		SamplesDir:      resolve(base, cfg.SamplesDir),
 		RateLimitPerMin: cfg.RateLimitPerMinute,
-		Bitmap: ocr.Config{
-			Height:   cfg.Bitmap.Height,
-			InkChar:  inkChar,
-			Robust:   cfg.Bitmap.Robust,
-			MinScore: cfg.Bitmap.MinScore,
-		},
-		Licenses: licenses,
-		Game:     cfg.Game,
+		Bitmap:          bitmapCfg,
+		Licenses:        licenses,
+		Game:            cfg.Game,
+		ReplyMode:       cfg.ReplyMode,
 	}, model, logger)
 
 	addr := *addrOverride

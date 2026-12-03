@@ -69,6 +69,7 @@ Captcha Server v0.1.0
 | `model_path` | `captcha.bin` | File model; nếu không có sẽ dùng bản nhúng. |
 | `licenses_path` | `licenses.json` | File trạng thái chức năng (kim cương) cho API user-info. |
 | `save_samples` | `true` | Lưu sample mỗi lần giải thành công. |
+| `reply_mode` | `guess` | `guess`: gửi đáp án; `skip`: **chỉ lưu mẫu, không gửi đáp án** (trả 503, auto vẫn bật); `disable`: lỗi thì trả `status: 0` để client chuyển nhập tay. |
 | `rate_limit_per_minute` | `600` | Giới hạn request/phút/IP. `-1` hoặc `0` = tắt. |
 | `bitmap.height` | `0` | `0` = tự dò chiều cao từ độ dài chuỗi (khuyên dùng). |
 | `bitmap.ink_char` | `"0"` | Ký tự đại diện pixel mực. Client LAPRO đánh dấu pixel đậm là `'0'`. |

@@ -23,6 +23,9 @@ type Config struct {
 	Bitmap          ocr.Config
 	Licenses        *license.Manager
 	Game            GameConfig
+	// ReplyMode: "guess" (gửi đáp án), "skip" (không gửi, chỉ lưu mẫu),
+	// "disable" (lỗi thì trả status 0 để client chuyển nhập tay).
+	ReplyMode string
 }
 
 // Server là captcha service chạy local.
@@ -45,6 +48,11 @@ func New(cfg Config, model *ocr.Model, logger *log.Logger) *Server {
 		logger = log.New(io.Discard, "", 0)
 	}
 	cfg.Game = cfg.Game.Normalized()
+	switch cfg.ReplyMode {
+	case "guess", "skip", "disable":
+	default:
+		cfg.ReplyMode = "guess"
+	}
 	return &Server{
 		cfg:      cfg,
 		model:    model,

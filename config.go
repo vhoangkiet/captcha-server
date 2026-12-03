@@ -29,6 +29,7 @@ type config struct {
 	ModelPath          string         `json:"model_path"`
 	LicensesPath       string         `json:"licenses_path"`
 	SaveSamples        bool           `json:"save_samples"`
+	ReplyMode          string         `json:"reply_mode"`
 	RateLimitPerMinute int            `json:"rate_limit_per_minute"`
 	Bitmap             bitmapConfig   `json:"bitmap"`
 	Game               api.GameConfig `json:"game"`
@@ -44,6 +45,7 @@ func defaultConfig() config {
 		ModelPath:          "captcha.bin",
 		LicensesPath:       "licenses.json",
 		SaveSamples:        true,
+		ReplyMode:          "guess",
 		RateLimitPerMinute: 600,
 		Bitmap: bitmapConfig{
 			Height:  0,
@@ -91,6 +93,11 @@ func loadConfig(path string) (config, error) {
 	}
 	if strings.TrimSpace(cfg.LicensesPath) == "" {
 		cfg.LicensesPath = "licenses.json"
+	}
+	switch cfg.ReplyMode {
+	case "guess", "skip", "disable":
+	default:
+		cfg.ReplyMode = "guess"
 	}
 	if strings.TrimSpace(cfg.Bitmap.InkChar) == "" {
 		cfg.Bitmap.InkChar = "0"
