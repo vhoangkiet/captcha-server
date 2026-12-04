@@ -32,6 +32,8 @@ type config struct {
 	ReplyMode          string         `json:"reply_mode"`
 	Solver             string         `json:"solver"`
 	MLPModelPath       string         `json:"mlp_model_path"`
+	CNNModelPath       string         `json:"cnn_model_path"`
+	CTCModelPath       string         `json:"ctc_model_path"`
 	MinConfidence      float64        `json:"min_confidence"`
 	RateLimitPerMinute int            `json:"rate_limit_per_minute"`
 	Bitmap             bitmapConfig   `json:"bitmap"`
@@ -49,9 +51,11 @@ func defaultConfig() config {
 		LicensesPath:       "licenses.json",
 		SaveSamples:        true,
 		ReplyMode:          "guess",
-		Solver:             "mlp",
+		Solver:             "ctc",
 		MLPModelPath:       "mlp_model.bin",
-		MinConfidence:      0.98,
+		CNNModelPath:       "cnn_model.bin",
+		CTCModelPath:       "ctc_model.bin",
+		MinConfidence:      0.6,
 		RateLimitPerMinute: 600,
 		Bitmap: bitmapConfig{
 			Height:  0,
@@ -106,18 +110,24 @@ func loadConfig(path string) (config, error) {
 		cfg.ReplyMode = "guess"
 	}
 	if strings.TrimSpace(cfg.Solver) == "" {
-		cfg.Solver = "mlp"
+		cfg.Solver = "ctc"
 	}
 	switch cfg.Solver {
-	case "mlp", "nst":
+	case "mlp", "cnn", "ctc", "nst":
 	default:
-		cfg.Solver = "mlp"
+		cfg.Solver = "ctc"
 	}
 	if strings.TrimSpace(cfg.MLPModelPath) == "" {
 		cfg.MLPModelPath = "mlp_model.bin"
 	}
+	if strings.TrimSpace(cfg.CNNModelPath) == "" {
+		cfg.CNNModelPath = "cnn_model.bin"
+	}
+	if strings.TrimSpace(cfg.CTCModelPath) == "" {
+		cfg.CTCModelPath = "ctc_model.bin"
+	}
 	if cfg.MinConfidence <= 0 || cfg.MinConfidence >= 1 {
-		cfg.MinConfidence = 0.98
+		cfg.MinConfidence = 0.6
 	}
 	if strings.TrimSpace(cfg.Bitmap.InkChar) == "" {
 		cfg.Bitmap.InkChar = "0"

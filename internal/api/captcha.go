@@ -12,6 +12,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"captcha-server/internal/cnn"
+	"captcha-server/internal/ctc"
 	"captcha-server/internal/mlp"
 	"captcha-server/internal/ocr"
 	"captcha-server/internal/protocol"
@@ -62,6 +64,70 @@ func (s *Server) handleCaptcha(w http.ResponseWriter, r *http.Request) {
 			ip, req.UserName, len(req.CaptchaText))
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return
+	}
+
+	// Model CTC (có gating): ưu tiên nếu được cấu hình.
+	if s.ctc != nil {
+		text, ans, conf, err := s.ctc.Recognize(req.CaptchaText)
+		if err == nil {
+			atomic.AddInt64(&s.solved, 1)
+			s.saveSample(&req, &ocr.Result{Text: ans, Width: 100, Height: 20, Score: int32(conf * 1000)})
+			s.logger.Printf("captcha ip=%s user=%q -> %s (doc %q conf=%.3f, CTC, %s)",
+				ip, req.UserName, ans, text, conf, time.Since(start).Round(time.Millisecond))
+			s.reply(w, protocol.CaptchaResponse{Status: 1, Captcha: ans})
+			return
+		}
+		if errors.Is(err, ctc.ErrLowConfidence) || errors.Is(err, ctc.ErrUnmapped) {
+			atomic.AddInt64(&s.failed, 1)
+			s.saveSample(&req, nil)
+			s.logger.Printf("captcha ip=%s user=%q -> SKIP %v (doc %q conf=%.3f, CTC)",
+				ip, req.UserName, err, text, conf)
+			if s.cfg.ReplyMode == "disable" {
+				s.reply(w, protocol.CaptchaResponse{Status: 0, Message: "captcha không đủ rõ"})
+			} else {
+				w.WriteHeader(http.StatusServiceUnavailable)
+			}
+			return
+		}
+		if !errors.Is(err, ctc.ErrUnsupported) {
+			atomic.AddInt64(&s.failed, 1)
+			s.logger.Printf("captcha ip=%s user=%q -> CTC error: %v", ip, req.UserName, err)
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		// ErrUnsupported -> thử CNN / MLP / model cũ.
+	}
+
+	// Model CNN (có gating): ưu tiên nếu được cấu hình.
+	if s.cnn != nil {
+		text, conf, err := s.cnn.Solve(req.CaptchaText)
+		if err == nil {
+			atomic.AddInt64(&s.solved, 1)
+			s.saveSample(&req, &ocr.Result{Text: text, Width: 100, Height: 20, Score: int32(conf * 1000)})
+			s.logger.Printf("captcha ip=%s user=%q -> %s conf=%.3f (CNN, %s)",
+				ip, req.UserName, text, conf, time.Since(start).Round(time.Millisecond))
+			s.reply(w, protocol.CaptchaResponse{Status: 1, Captcha: text})
+			return
+		}
+		if errors.Is(err, cnn.ErrLowConfidence) {
+			atomic.AddInt64(&s.failed, 1)
+			s.saveSample(&req, nil)
+			s.logger.Printf("captcha ip=%s user=%q -> SKIP low confidence %.3f (CNN)",
+				ip, req.UserName, conf)
+			if s.cfg.ReplyMode == "disable" {
+				s.reply(w, protocol.CaptchaResponse{Status: 0, Message: "captcha không đủ rõ"})
+			} else {
+				w.WriteHeader(http.StatusServiceUnavailable)
+			}
+			return
+		}
+		if !errors.Is(err, cnn.ErrUnsupported) {
+			atomic.AddInt64(&s.failed, 1)
+			s.logger.Printf("captcha ip=%s user=%q -> CNN error: %v", ip, req.UserName, err)
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		// ErrUnsupported -> thử MLP / model cũ.
 	}
 
 	// Model MLP mới (có gating): ưu tiên nếu được cấu hình.

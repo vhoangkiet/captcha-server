@@ -25,6 +25,7 @@ GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o dist/captcha-ser
 
 cp -f config.example.json dist/config.example.json
 cp -f README.md dist/README.md
+cp -f ctc_model.bin dist/ctc_model.bin
 
 echo
 echo "Xong. File trong dist/:"

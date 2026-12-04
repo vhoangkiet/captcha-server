@@ -15,7 +15,7 @@ import random
 
 import numpy as np
 
-from captcha_lib import H, W, align_to, make_ref, prep, slot_features
+from captcha_lib import H, W, align_to, prep, slot_features
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GW = 16
@@ -71,6 +71,8 @@ def main():
     ap.add_argument("--labels", default=os.path.join(ROOT, "tools", "labels.json"))
     ap.add_argument("--unlabeled", type=int, default=3000)
     ap.add_argument("--select", type=int, default=1500)
+    ap.add_argument("--min-conf", type=float, default=0.0,
+                    help="chỉ lấy pseudo-label có confidence >= ngưỡng này")
     ap.add_argument("--epochs", type=int, default=70)
     ap.add_argument("--aug", type=int, default=4)
     args = ap.parse_args()
@@ -79,8 +81,8 @@ def main():
     ref = z["ref"]
     labels = json.load(open(args.labels))
     real = load_real(labels)
-    S, _ = make_ref([g for _, g in real])
-    Xr = np.stack([slot_features(g) for g in S])
+    # Canh ảnh thật theo đúng ref của teacher để khớp phân bố với pseudo-label.
+    Xr = np.stack([slot_features(align_to(g, ref)) for _, g in real])
     yr = np.array([[int(t[0]), int(t[1]), int(t[2]), int(t[3])] for t, _ in real])
 
     allf = [f for f in glob.glob(os.path.join(ROOT, "dist", "samples", "*", "*.json"))
@@ -96,9 +98,10 @@ def main():
             Xp.append(slot_features(align_to(g, ref)))
     Xp = np.stack(Xp)
     pred, conf = predict(z, Xp)
-    order = np.argsort(-conf)[: args.select]
+    order = np.argsort(-conf)
+    order = order[conf[order] >= args.min_conf][: args.select]
     Xp, yp = Xp[order], pred[order]
-    print("pseudo chọn:", len(Xp), "conf min %.3f" % conf[order].min())
+    print("pseudo chọn:", len(Xp), "conf min %.3f" % (conf[order].min() if len(order) else 0.0))
 
     idx = np.arange(len(Xr))
     random.seed(5)
@@ -143,6 +146,7 @@ def main():
         return (pred == yb).all(1).mean(), (pred == yb).mean()
 
     order_tr = np.arange(len(Xtr))
+    best_acc, best_ep, best_params = -1.0, 0, None
     for ep in range(args.epochs):
         random.shuffle(order_tr)
         for i in range(0, len(order_tr), 64):
@@ -177,9 +181,18 @@ def main():
                 m[pi] = beta1 * m[pi] + (1 - beta1) * grads[pi]
                 v[pi] = beta2 * v[pi] + (1 - beta2) * (grads[pi] ** 2)
                 params[pi] -= lr * (m[pi] / (1 - beta1 ** t)) / (np.sqrt(v[pi] / (1 - beta2 ** t)) + eps)
+        a, c = acc(Xva, yva)
+        if a > best_acc:
+            best_acc, best_ep = a, ep + 1
+            best_params = [p.copy() for p in params]
         if ep % 10 == 9 or ep == args.epochs - 1:
-            a, c = acc(Xva, yva)
-            print("ep %d val whole %.3f char %.3f" % (ep + 1, a, c), flush=True)
+            print("ep %d val whole %.3f char %.3f (best %.3f @ %d)" %
+                  (ep + 1, a, c, best_acc, best_ep), flush=True)
+
+    if best_params is not None:
+        for p, bp in zip(params, best_params):
+            p[...] = bp
+        print("dùng model tốt nhất: ep %d val whole %.3f" % (best_ep, best_acc))
 
     np.savez(args.out, W1=W1, b1=b1, W2=W2, b2=b2,
              Wh=np.stack(Wh), bh=np.stack(bh), ref=ref)

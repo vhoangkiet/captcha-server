@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 
+	"captcha-server/internal/ctc"
 	"captcha-server/internal/mlp"
 	"captcha-server/internal/ocr"
 )
@@ -16,6 +17,9 @@ var embeddedModel []byte
 
 //go:embed mlp_model.bin
 var embeddedMLP []byte
+
+//go:embed ctc_model.bin
+var embeddedCTC []byte
 
 // loadModel ưu tiên file cạnh exe (để thay model không cần build lại),
 // fallback về model nhúng.
@@ -48,6 +52,23 @@ func loadMLP(path string) (*mlp.Model, string, error) {
 	m, err := mlp.LoadBytes(embeddedMLP)
 	if err != nil {
 		return nil, "", fmt.Errorf("model MLP nhúng: %w", err)
+	}
+	return m, "embedded", nil
+}
+
+// loadCTC ưu tiên file cạnh exe, fallback model nhúng.
+func loadCTC(path string) (*ctc.Model, string, error) {
+	if b, err := os.ReadFile(path); err == nil {
+		m, err := ctc.LoadBytes(b)
+		if err != nil {
+			return nil, "", fmt.Errorf("%s: %w", path, err)
+		}
+		return m, path, nil
+	}
+
+	m, err := ctc.LoadBytes(embeddedCTC)
+	if err != nil {
+		return nil, "", fmt.Errorf("model CTC nhúng: %w", err)
 	}
 	return m, "embedded", nil
 }

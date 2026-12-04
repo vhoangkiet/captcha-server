@@ -17,6 +17,10 @@ const (
 	WordW   = 38
 	Slots   = 4
 	Classes = 10
+
+	// Cửa sổ rộng (model train với --wide) để tránh cắt mép ký tự.
+	WideGlyphW = 18
+	WideWordW  = 40
 )
 
 var (
@@ -88,7 +92,7 @@ func LoadBytes(data []byte) (*Model, error) {
 		return nil, errors.New("model thiếu ảnh tham chiếu")
 	}
 	m.Ref = data[off : off+Width*Height]
-	m.MinConfidence = 0.98
+	m.MinConfidence = 0.95
 	return m, nil
 }
 
@@ -133,6 +137,28 @@ func (m *Model) Solve(bitmap string) (string, float32, error) {
 		return "", conf, ErrLowConfidence
 	}
 	return string(out[:]), conf, nil
+}
+
+// Prepare lọc noise, canh ảnh theo ref và trả grid 20x100 (0/1).
+// Dùng chung cho các model khác (CNN) để preprocessing khớp MLP.
+func Prepare(bitmap string, ref []uint8) ([]uint8, bool) {
+	if len(bitmap) != Width*Height || len(ref) != Width*Height {
+		return nil, false
+	}
+	m := &Model{Ref: ref}
+	g, ok := m.prepare(bitmap)
+	if !ok {
+		return nil, false
+	}
+	out := make([]uint8, Width*Height)
+	for y := 0; y < Height; y++ {
+		for x := 0; x < Width; x++ {
+			if g[y][x] {
+				out[y*Width+x] = 1
+			}
+		}
+	}
+	return out, true
 }
 
 func (m *Model) prepare(bitmap string) (grid, bool) {
@@ -270,6 +296,13 @@ func (m *Model) features(g grid) []float32 {
 				}
 			}
 		}
+	}
+	if m.D == 3*Height*WideGlyphW+Height*WideWordW {
+		for i := 0; i < 3; i++ {
+			add(7+i*Adv, WideGlyphW)
+		}
+		add(51, WideWordW)
+		return x
 	}
 	for i := 0; i < 3; i++ {
 		add(8+i*Adv, GlyphW)

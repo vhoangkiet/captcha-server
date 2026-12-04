@@ -8,9 +8,11 @@
   "licenses_path": "licenses.json",
   "save_samples": true,
   "reply_mode": "guess",
-  "solver": "mlp",
+  "solver": "ctc",
   "mlp_model_path": "mlp_model.bin",
-  "min_confidence": 0.98,
+  "cnn_model_path": "cnn_model.bin",
+  "ctc_model_path": "ctc_model.bin",
+  "min_confidence": 0.6,
   "rate_limit_per_minute": 600,
   "bitmap": {
     "height": 0,

@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"captcha-server/internal/cnn"
+	"captcha-server/internal/ctc"
 	"captcha-server/internal/license"
 	"captcha-server/internal/mlp"
 	"captcha-server/internal/ocr"
@@ -26,6 +28,10 @@ type Config struct {
 	Game            GameConfig
 	// MLP là model nhận dạng mới (ưu tiên nếu khác nil).
 	MLP *mlp.Model
+	// CNN là model nhận dạng mới hơn (ưu tiên hơn MLP nếu khác nil).
+	CNN *cnn.Model
+	// CTC là model CNN-CTC mới nhất (ưu tiên hơn CNN nếu khác nil).
+	CTC *ctc.Model
 	// ReplyMode: "guess" (gửi đáp án), "skip" (không gửi, chỉ lưu mẫu),
 	// "disable" (lỗi thì trả status 0 để client chuyển nhập tay).
 	ReplyMode string
@@ -36,6 +42,8 @@ type Server struct {
 	cfg      Config
 	model    *ocr.Model
 	mlp      *mlp.Model
+	cnn      *cnn.Model
+	ctc      *ctc.Model
 	logger   *log.Logger
 	limiter  *ipLimiter
 	licenses *license.Manager
@@ -61,6 +69,8 @@ func New(cfg Config, model *ocr.Model, logger *log.Logger) *Server {
 		cfg:      cfg,
 		model:    model,
 		mlp:      cfg.MLP,
+		cnn:      cfg.CNN,
+		ctc:      cfg.CTC,
 		logger:   logger,
 		limiter:  newIPLimiter(cfg.RateLimitPerMin),
 		licenses: cfg.Licenses,

@@ -13,7 +13,8 @@ import random
 
 import numpy as np
 
-from captcha_lib import H, W, align_to, make_ref, prep, slot_features
+from captcha_lib import (H, W, WIDE_WIDTHS, align_to, make_ref, prep,
+                         slot_features, slot_features_wide)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -33,9 +34,11 @@ def load_labeled(labels):
     return out
 
 
-def augment(x):
-    parts = [x[0:H * 16].reshape(H, 16), x[H * 16:2 * H * 16].reshape(H, 16),
-             x[2 * H * 16:3 * H * 16].reshape(H, 16), x[3 * H * 16:].reshape(H, 38)]
+def augment(x, widths=(16, 16, 16, 38)):
+    offs = [0]
+    for w in widths:
+        offs.append(offs[-1] + H * w)
+    parts = [x[offs[i]:offs[i + 1]].reshape(H, w) for i, w in enumerate(widths)]
     out = []
     for im in parts:
         dx = random.randint(-2, 2)
@@ -64,6 +67,12 @@ def main():
     ap.add_argument("--aug", type=int, default=6)
     ap.add_argument("--hidden1", type=int, default=512)
     ap.add_argument("--hidden2", type=int, default=256)
+    ap.add_argument("--lr", type=float, default=5e-4)
+    ap.add_argument("--wide", action="store_true",
+                    help="dùng cửa sổ slot rộng 18/40 thay vì 16/38")
+    ap.add_argument("--init", default="", help="khởi tạo từ model .npz có sẵn")
+    ap.add_argument("--no-best", action="store_true",
+                    help="lưu model cuối thay vì model tốt nhất trên val")
     args = ap.parse_args()
 
     labels = json.load(open(args.labels))
@@ -72,8 +81,15 @@ def main():
         raise SystemExit("quá ít mẫu: %d" % len(samples))
     print("mẫu:", len(samples))
     grids = [g for _, g in samples]
-    ref, aligned = make_ref(grids)
-    X = np.stack([slot_features(g) for g in aligned])
+    init = np.load(args.init) if args.init else None
+    if init is not None:
+        ref = init["ref"]
+        aligned = [align_to(g, ref) for g in grids]
+    else:
+        ref, aligned = make_ref(grids)
+    feat = slot_features_wide if args.wide else slot_features
+    widths = WIDE_WIDTHS if args.wide else (16, 16, 16, 38)
+    X = np.stack([feat(g) for g in aligned])
     y = np.array([[int(t[0]), int(t[1]), int(t[2]), int(t[3])] for t, _ in samples])
 
     n = len(X)
@@ -85,17 +101,29 @@ def main():
     tr, va = idx[:split], idx[split:]
     print("train %d val %d" % (len(tr), len(va)))
 
-    D, H1, H2 = X.shape[1], args.hidden1, args.hidden2
-    W1 = (np.random.randn(D, H1) * np.sqrt(2 / D)).astype(np.float32)
-    b1 = np.zeros(H1, np.float32)
-    W2 = (np.random.randn(H1, H2) * np.sqrt(2 / H1)).astype(np.float32)
-    b2 = np.zeros(H2, np.float32)
-    Wh = [(np.random.randn(H2, 10) * np.sqrt(2 / H2)).astype(np.float32) for _ in range(4)]
-    bh = [np.zeros(10, np.float32) for _ in range(4)]
+    D = X.shape[1]
+    if init is not None:
+        W1 = init["W1"].astype(np.float32)
+        b1 = init["b1"].astype(np.float32)
+        W2 = init["W2"].astype(np.float32)
+        b2 = init["b2"].astype(np.float32)
+        Wh = [init["Wh"][k].astype(np.float32) for k in range(4)]
+        bh = [init["Bh"][k].astype(np.float32) for k in range(4)]
+        H1, H2 = W1.shape[1], W2.shape[1]
+        if W1.shape[0] != D:
+            raise SystemExit("model init có D=%d, dữ liệu D=%d" % (W1.shape[0], D))
+    else:
+        H1, H2 = args.hidden1, args.hidden2
+        W1 = (np.random.randn(D, H1) * np.sqrt(2 / D)).astype(np.float32)
+        b1 = np.zeros(H1, np.float32)
+        W2 = (np.random.randn(H1, H2) * np.sqrt(2 / H1)).astype(np.float32)
+        b2 = np.zeros(H2, np.float32)
+        Wh = [(np.random.randn(H2, 10) * np.sqrt(2 / H2)).astype(np.float32) for _ in range(4)]
+        bh = [np.zeros(10, np.float32) for _ in range(4)]
     params = [W1, b1, W2, b2] + Wh + bh
     m = [np.zeros_like(p) for p in params]
     v = [np.zeros_like(p) for p in params]
-    lr, beta1, beta2, eps, t = 5e-4, 0.9, 0.999, 1e-8, 0
+    lr, beta1, beta2, eps, t = args.lr, 0.9, 0.999, 1e-8, 0
 
     def fwd(xb, train=False):
         r1 = np.maximum(xb @ W1 + b1, 0)
@@ -117,13 +145,14 @@ def main():
         pred = np.stack([o.argmax(1) for o in outs], 1)
         return (pred == yb).all(1).mean(), (pred == yb).mean()
 
+    best_acc, best_ep, best_params = -1.0, 0, None
     for ep in range(args.epochs):
         random.shuffle(tr)
         for i in range(0, len(tr), 64):
             xs, ysb = [], []
             for j in tr[i:i + 64]:
                 for _ in range(args.aug):
-                    xs.append(augment(X[j]))
+                    xs.append(augment(X[j], widths))
                     ysb.append(y[j])
             xb, yb = np.stack(xs), np.array(ysb)
             r1, r2, outs, mk1, mk2 = fwd(xb, True)
@@ -151,9 +180,18 @@ def main():
                 m[pi] = beta1 * m[pi] + (1 - beta1) * grads[pi]
                 v[pi] = beta2 * v[pi] + (1 - beta2) * (grads[pi] ** 2)
                 params[pi] -= lr * (m[pi] / (1 - beta1 ** t)) / (np.sqrt(v[pi] / (1 - beta2 ** t)) + eps)
+        a, c = acc(va)
+        if a > best_acc:
+            best_acc, best_ep = a, ep + 1
+            best_params = [p.copy() for p in params]
         if ep % 10 == 9 or ep == args.epochs - 1:
-            a, c = acc(va)
-            print("ep %d val whole %.3f char %.3f" % (ep + 1, a, c), flush=True)
+            print("ep %d val whole %.3f char %.3f (best %.3f @ %d)" %
+                  (ep + 1, a, c, best_acc, best_ep), flush=True)
+
+    if best_params is not None and not args.no_best:
+        for p, bp in zip(params, best_params):
+            p[...] = bp
+        print("dùng model tốt nhất: ep %d val whole %.3f" % (best_ep, best_acc))
 
     np.savez(args.out, W1=W1, b1=b1, W2=W2, b2=b2,
              Wh=np.stack(Wh), bh=np.stack(bh), ref=ref)

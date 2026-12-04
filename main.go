@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"captcha-server/internal/api"
+	"captcha-server/internal/cnn"
+	"captcha-server/internal/ctc"
 	"captcha-server/internal/hosts"
 	"captcha-server/internal/license"
 	"captcha-server/internal/mlp"
@@ -102,6 +104,27 @@ func main() {
 		mlpModel.MinConfidence = float32(cfg.MinConfidence)
 	}
 
+	var cnnModel *cnn.Model
+	cnnSrc := "off"
+	if cfg.Solver == "cnn" {
+		cnnModel, err = cnn.Load(resolve(base, cfg.CNNModelPath))
+		if err != nil {
+			fatal(fmt.Errorf("nạp model CNN: %w", err))
+		}
+		cnnModel.MinConfidence = float32(cfg.MinConfidence)
+		cnnSrc = resolve(base, cfg.CNNModelPath)
+	}
+
+	var ctcModel *ctc.Model
+	ctcSrc := "off"
+	if cfg.Solver == "ctc" {
+		ctcModel, ctcSrc, err = loadCTC(resolve(base, cfg.CTCModelPath))
+		if err != nil {
+			fatal(fmt.Errorf("nạp model CTC: %w", err))
+		}
+		ctcModel.MinConfidence = float32(cfg.MinConfidence)
+	}
+
 	licenses, err := license.Open(resolve(base, cfg.LicensesPath))
 	if err != nil {
 		fatal(fmt.Errorf("nạp licenses: %w", err))
@@ -124,6 +147,8 @@ func main() {
 		Game:            cfg.Game,
 		ReplyMode:       cfg.ReplyMode,
 		MLP:             mlpModel,
+		CNN:             cnnModel,
+		CTC:             ctcModel,
 	}, model, logger)
 
 	addr := *addrOverride
@@ -137,7 +162,7 @@ func main() {
 	}
 	url := "http://" + displayAddr(ln.Addr().String())
 
-	printBanner(url, cfgPathAbs, modelSrc, mlpSrc, model, cfg)
+	printBanner(url, cfgPathAbs, modelSrc, mlpSrc, cnnSrc, ctcSrc, model, cfg)
 
 	srv := &http.Server{
 		Handler:           srvAPI.Handler(),
@@ -166,15 +191,20 @@ func main() {
 	}
 }
 
-func printBanner(url, cfgPath, modelSrc, mlpSrc string, m *ocr.Model, cfg config) {
+func printBanner(url, cfgPath, modelSrc, mlpSrc, cnnSrc, ctcSrc string, m *ocr.Model, cfg config) {
 	fmt.Printf("Captcha Server v%s\n", version)
 	fmt.Println(strings.Repeat("-", 56))
 	fmt.Printf("  Địa chỉ : %s\n", url)
 	fmt.Printf("  Model   : %s (%dx%d chữ số, %dx%d chữ)\n",
 		modelSrc, m.GlyphW, m.GlyphH, m.LastW, m.GlyphH)
-	if cfg.Solver == "mlp" {
+	switch cfg.Solver {
+	case "mlp":
 		fmt.Printf("  Solver  : MLP (%s, min_conf=%.2f)\n", mlpSrc, cfg.MinConfidence)
-	} else {
+	case "cnn":
+		fmt.Printf("  Solver  : CNN (%s, min_conf=%.2f)\n", cnnSrc, cfg.MinConfidence)
+	case "ctc":
+		fmt.Printf("  Solver  : CTC (%s, min_conf=%.2f)\n", ctcSrc, cfg.MinConfidence)
+	default:
 		fmt.Printf("  Solver  : NST template\n")
 	}
 	if cfg.ReplyMode == "collect" || cfg.ReplyMode == "skip" {

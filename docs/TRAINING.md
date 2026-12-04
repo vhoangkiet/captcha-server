@@ -97,6 +97,24 @@ Lưu kết quả thành `tools/sheets/sheet_11_labels.json`:
 }
 ```
 
+## 2b. Active learning (chọn ảnh khó nhất)
+
+Thay vì gán nhãn ngẫu nhiên, chọn các ảnh model **không chắc** để gán trước:
+
+```bash
+python3 tools/active_learning.py \
+    --model mlp_model.bin \
+    --select 200 \
+    --start 31
+```
+
+- Quét tối đa 1200 ảnh chưa nhãn, tính confidence.
+- Chọn 200 ảnh confidence thấp nhất.
+- Tạo `tools/sheets/sheet_31.png` ... `sheet_40.png` + file map.
+- Danh sách confidence: `tools/active_selection.json`.
+
+Gán nhãn các sheet này như bước 2, rồi gộp ở bước 3.
+
 ## 3. Gộp nhãn
 
 ```bash
@@ -133,6 +151,40 @@ th 0.98: cover 0.625 (25) | precision 0.960 (24/25)
 - `raw`: nếu đoán tất cả thì đúng bao nhiêu.
 - `cover`: tỷ lệ dám trả lời với ngưỡng `min_confidence`.
 - `precision`: trong số đã trả lời, đúng bao nhiêu.
+
+> **Quan trọng:** 40 ảnh trong `holdout.json` cũng nằm trong `tools/labels.json`,
+> nên nếu train bằng `labels.json` thì kết quả eval bị **học tủ** (lạc quan).
+> Muốn số thật, train bằng file đã loại holdout:
+>
+> ```bash
+> python3 - <<'EOF'
+> import json
+> lab = json.load(open('tools/labels.json'))
+> hold = {x['file'] for x in json.load(open('internal/mlp/testdata/holdout.json'))}
+> json.dump({k: v for k, v in lab.items() if k not in hold},
+>           open('tools/labels_noholdout.json', 'w'), indent=2, ensure_ascii=False)
+> EOF
+>
+> python3 tools/train_mlp.py --labels tools/labels_noholdout.json \
+>     --epochs 120 --out tools/model_clean.npz
+> python3 tools/eval_model.py --model tools/model_clean.npz \
+>     --fixtures internal/mlp/testdata/holdout.json
+> ```
+>
+> `train_mlp.py` tự giữ **model tốt nhất trên val** (không lấy epoch cuối).
+
+## 5b. Train trên Google Colab
+
+Mở `notebooks/train_colab.ipynb`, chạy lần lượt:
+
+1. Clone repo + giải nén mẫu.
+2. (Tuỳ chọn) upload `labels.json` mới.
+3. Train.
+4. Eval.
+5. Export `mlp_model.bin`.
+6. Tải về.
+
+MLP chạy CPU là đủ; Colab hữu ích khi máy yếu hoặc muốn chạy nền.
 
 ## 6. Self-training (tuỳ chọn, tăng độ phủ)
 
@@ -199,3 +251,19 @@ trong binary.
   2. kiểm tra nhãn sai,
   3. tăng `--epochs` / `--aug`,
   4. thử CNN thay MLP.
+
+## 10. Model CTC (CNN-CTC)
+
+Model `ctc_model.bin` được xuất từ `tools/crnn_custom.onnx` (CNN + CTC, 293k tham số).
+Muốn xuất lại:
+
+```bash
+pip install onnx
+python3 tools/export_ctc.py \
+    --model tools/crnn_custom.onnx \
+    --dict tools/crnn_dict.txt \
+    --out ctc_model.bin
+```
+
+Sau đó đặt `"solver": "ctc"` và `"min_confidence": 0.6` trong `config.json`.
+Không cần train lại MLP nếu dùng CTC; MLP vẫn giữ làm fallback.

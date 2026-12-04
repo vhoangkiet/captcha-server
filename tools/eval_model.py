@@ -10,7 +10,7 @@ import os
 
 import numpy as np
 
-from captcha_lib import align_to, slot_features, prep
+from captcha_lib import align_to, slot_features, slot_features_wide, prep
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -25,7 +25,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
     ap.add_argument("--fixtures", default=os.path.join(ROOT, "internal", "mlp", "testdata", "holdout.json"))
-    ap.add_argument("--threshold", type=float, default=0.98)
+    ap.add_argument("--threshold", type=float, default=0.95)
+    ap.add_argument("--wide", action="store_true")
     args = ap.parse_args()
 
     z = np.load(args.model)
@@ -38,7 +39,8 @@ def main():
         g = prep(it["bitmap"])
         if g is None:
             continue
-        X.append(slot_features(align_to(g, ref)))
+        feat = slot_features_wide if args.wide else slot_features
+        X.append(feat(align_to(g, ref)))
         y.append([int(c) for c in it["expect"]])
     X = np.stack(X)
     y = np.array(y)

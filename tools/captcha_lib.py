@@ -82,3 +82,19 @@ def slot_features(g):
         parts.append(g[0:H, 8 + i * ADV:8 + i * ADV + GW].reshape(-1))
     parts.append(g[0:H, 8 + 3 * ADV + GAP:8 + 3 * ADV + GAP + WW].reshape(-1))
     return np.concatenate(parts).astype(np.float32)
+
+
+# Cửa sổ rộng hơn để tránh cắt mép ký tự / dính chữ bên cạnh.
+WIDE_DIGIT_W = 18
+WIDE_WORD_W = 40
+WIDE_WIDTHS = (WIDE_DIGIT_W, WIDE_DIGIT_W, WIDE_DIGIT_W, WIDE_WORD_W)
+
+
+def slot_features_wide(g):
+    parts = []
+    for i in range(3):
+        x0 = 7 + i * ADV
+        parts.append(g[0:H, x0:x0 + WIDE_DIGIT_W].reshape(-1))
+    x0 = 51
+    parts.append(g[0:H, x0:x0 + WIDE_WORD_W].reshape(-1))
+    return np.concatenate(parts).astype(np.float32)

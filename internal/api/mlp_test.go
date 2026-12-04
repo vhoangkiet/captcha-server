@@ -27,7 +27,7 @@ func TestCaptchaMLPEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load mlp: %v", err)
 	}
-	model.MinConfidence = 0.98
+	model.MinConfidence = 0.95
 
 	raw, err := os.ReadFile("../mlp/testdata/holdout.json")
 	if err != nil {

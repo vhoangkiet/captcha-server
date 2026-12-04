@@ -134,9 +134,11 @@ Captcha Server v0.1.0
 | `licenses_path` | `licenses.json` | File trạng thái chức năng (kim cương) cho API user-info. |
 | `save_samples` | `true` | Lưu sample mỗi lần giải thành công. |
 | `reply_mode` | `guess` | `guess`: gửi đáp án; `collect`/`skip`: **chỉ lưu mẫu, không gửi đáp án** (trả 503, auto vẫn bật); `disable`: lỗi thì trả `status: 0` để client chuyển nhập tay. |
-| `solver` | `mlp` | `mlp`: model mới (khuyến nghị); `nst`: model template cũ. |
+| `solver` | `ctc` | `ctc`: CNN-CTC mới nhất (khuyến nghị); `mlp`: MLP cũ; `cnn`: CNN 4 slot; `nst`: template cũ. |
 | `mlp_model_path` | `mlp_model.bin` | File model MLP (nếu không có sẽ dùng bản nhúng trong binary). |
-| `min_confidence` | `0.98` | Ngưỡng tin cậy. Dưới ngưỡng → trả 503 (bỏ qua), không gửi đáp án sai. |
+| `cnn_model_path` | `cnn_model.bin` | File model CNN 4 slot (nếu không có sẽ dùng bản nhúng). |
+| `ctc_model_path` | `ctc_model.bin` | File model CNN-CTC (nếu không có sẽ dùng bản nhúng trong binary). |
+| `min_confidence` | `0.6` | Ngưỡng tin cậy. Dưới ngưỡng → trả 503 (bỏ qua), không gửi đáp án sai. Dùng `mlp` thì đặt lại **0.95**. |
 | `rate_limit_per_minute` | `600` | Giới hạn request/phút/IP. `-1` hoặc `0` = tắt. |
 | `bitmap.height` | `0` | `0` = tự dò chiều cao từ độ dài chuỗi (khuyên dùng). |
 | `bitmap.ink_char` | `"0"` | Ký tự đại diện pixel mực. Client LAPRO đánh dấu pixel đậm là `'0'`. |
@@ -261,13 +263,46 @@ Cấu hình trong `config.json` (mục `game`):
 
 > `list_map` phải là danh sách số (mặc định `"0"`), `list_menu` phải đúng dạng `"Tên-số"` — nếu để rỗng client sẽ lỗi parse.
 
-## Model MLP (mới)
+## Model MLP
 
 - File `mlp_model.bin` (~4 MB) chứa MLP train trên ~400 captcha thật + pseudo-label.
 - Preprocess: lọc noise, canh vị trí theo reference, cắt 3 slot số + 1 slot từ.
 - **Gating**: nếu một trong 4 ký tự có độ tin cậy < `min_confidence`, server trả **HTTP 503** (client báo lỗi, auto vẫn bật, không gửi pin sai). Chỉ gửi khi cả 4 ký tự đều chắc.
 - Trên tập holdout 40 ảnh mới: raw **82.5%**, gating 0.98 → giải **62.5%** với **96% đúng**.
 - Muốn tăng cover: thu thêm mẫu, gán nhãn, train lại MLP.
+
+## Model CTC (mới nhất, khuyến nghị)
+
+- File `ctc_model.bin` (~1,17 MB), 293.407 tham số: 4 lớp conv + MatMul + CTC.
+  Model gốc `tools/crnn_custom.onnx` lấy từ gói Rust OCR; xác nhận quyền sử dụng
+  trước khi phát hành ra ngoài.
+- Input bitmap 100×20 → resize 160×32 → đọc thành chuỗi ký tự (`730bốn`) → map về 4 số.
+- Không cần Python/PyTorch lúc chạy; inference thuần Go, nhúng trong binary.
+- Trên 876 ảnh test: text đúng **98,29%**; map mờ + sửa 3 nhãn sai → **876/876 = 100%**.
+- Gating (đã sửa 3 nhãn, map mờ):
+  - `min_confidence = 0.6` → cover **89,6%**, precision **100%**
+  - `min_confidence = 0.5` → cover **99,2%**, precision **99,8%**
+- Tốc độ: ~**33–38 ms/ảnh** trên CPU 8 nhân (1 nhân ~100 ms). Đây là Go thuần;
+  ONNX Runtime C++ nhanh hơn (~1,2 ms) nhưng cần CGO/thư viện ngoài.
+- Cấu hình:
+
+  ```json
+  "solver": "ctc",
+  "ctc_model_path": "ctc_model.bin",
+  "min_confidence": 0.6
+  ```
+
+- Xuất lại model từ ONNX (cần `pip install onnx`):
+
+  ```bash
+  python3 tools/export_ctc.py \
+      --model tools/crnn_custom.onnx \
+      --dict tools/crnn_dict.txt \
+      --out ctc_model.bin
+  ```
+
+- Nếu đổi `solver` sang `ctc` mà quên hạ `min_confidence`, cover sẽ thấp
+  (0.95 chỉ còn ~49% ảnh được trả lời).
 
 ## Thu mẫu & train lại
 
@@ -332,10 +367,13 @@ captcha-server/
 ├── main.go              # khởi động, cờ dòng lệnh, banner
 ├── config.go            # đọc/tạo config.json
 ├── log.go               # log xoay theo ngày
-├── embed.go             # nhúng captcha.bin
-├── captcha.bin          # model 4.652 byte
+├── embed.go             # nhúng captcha.bin, mlp_model.bin, ctc_model.bin
+├── captcha.bin          # model template 4.652 byte
+├── mlp_model.bin        # model MLP 4 MB
+├── ctc_model.bin        # model CNN-CTC 1,17 MB
 ├── internal/protocol/   # AES-256-CBC + PKCS#7 + base64
 ├── internal/ocr/        # port app.fo: template matching
+├── internal/ctc/        # CNN-CTC + decode + map từ -> số
 ├── internal/api/        # HTTP handler, rate limit, lưu samples
 ├── build.sh
 └── dist/                # binary sau khi build

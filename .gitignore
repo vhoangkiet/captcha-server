@@ -5,3 +5,5 @@ samples/
 config.json
 *.log
 *.tmp
+__pycache__/
+*.pyc
