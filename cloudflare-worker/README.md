@@ -89,6 +89,36 @@ Có 2 cách:
 
 Không sửa client thì Worker không nhận được request, dù đã deploy.
 
+## Test không sửa client: forward `upxu.net` sang Worker
+
+`/etc/hosts` chỉ đổi hostname -> IP, **không đổi Host header / không forward
+sang domain khác**. Muốn `http://upxu.net` đi vào Worker mà không sửa client,
+dùng proxy local:
+
+```bash
+# /etc/hosts đã có: 127.0.0.1 upxu.net
+sudo node forward-upxu-to-worker.mjs
+```
+
+Proxy nhận request `Host: upxu.net`, đổi thành `captcha.kietvh.io.vn`, rồi
+forward sang Worker.
+
+Kết quả test free plan:
+
+- 10 request cách nhau 1 giây: **7 đúng, 3 skip confidence thấp, 0 lỗi 1102**.
+- 50 request dồn liên tục: **39 lỗi 1102** (Worker exceeded resource limits).
+
+=> Free plan dùng được cho captcha lẻ tẻ, nhưng không chịu được burst. Muốn ổn
+định thì Workers Paid.
+
+Dừng proxy, quay lại Go local:
+
+```bash
+sudo fuser -k 80/tcp
+cd ..
+./run.sh 127.0.0.1:80
+```
+
 ## Chưa port
 
 PoC mới làm:
