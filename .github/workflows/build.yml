@@ -1,0 +1,150 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: gofmt
+        run: |
+          out=$(gofmt -l .)
+          if [ -n "$out" ]; then
+            echo "Các file chưa gofmt:"
+            echo "$out"
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go test
+        run: go test ./... -count=1
+
+  build:
+    name: build ${{ matrix.target }}
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-amd64
+            goos: linux
+            goarch: amd64
+            out: captcha-server
+          - target: windows-amd64
+            goos: windows
+            goarch: amd64
+            out: captcha-server.exe
+          - target: macos-arm64
+            goos: darwin
+            goarch: arm64
+            out: captcha-server-macos-arm64
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: build
+        env:
+          CGO_ENABLED: "0"
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          mkdir -p dist
+          go build -trimpath -ldflags "-s -w" -o "dist/${{ matrix.out }}" .
+          cp config.example.json README.md ctc_model.bin dist/
+
+      - name: smoke test (linux)
+        if: matrix.target == 'linux-amd64'
+        run: |
+          test -x "dist/${{ matrix.out }}"
+          "$PWD/dist/${{ matrix.out }}" -config "$PWD/dist/config.example.json" -addr 127.0.0.1:18686 > /tmp/smoke.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:18686/healthz >/tmp/health.json; then break; fi
+            sleep 0.2
+          done
+          cat /tmp/smoke.log
+          cat /tmp/health.json
+          grep -q '"status":"ok"' /tmp/health.json
+          kill "$pid" 2>/dev/null || true
+
+      - name: upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: captcha-server-${{ matrix.target }}
+          path: |
+            dist/${{ matrix.out }}
+            dist/config.example.json
+            dist/README.md
+            dist/ctc_model.bin
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: package
+        run: |
+          set -e
+          mkdir -p release
+          pack() {
+            target="$1"
+            bin="$2"
+            mkdir -p "release/$target"
+            cp "artifacts/$bin" "release/$target/"
+            cp artifacts/config.example.json artifacts/README.md artifacts/ctc_model.bin "release/$target/"
+            (cd "release/$target" && zip -qr "../captcha-server-$target.zip" .)
+          }
+          pack linux-amd64 captcha-server
+          pack windows-amd64 captcha-server.exe
+          pack macos-arm64 captcha-server-macos-arm64
+          ls -lh release/*.zip
+
+      - name: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" release/*.zip --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" release/*.zip \
+              --title "$GITHUB_REF_NAME" \
+              --generate-notes
+          fi
