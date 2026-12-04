@@ -10,6 +10,12 @@ Tài liệu này mô tả pipeline đã dùng để train `mlp_model.bin`.
   ```
 - (không cần PyTorch)
 
+Nếu clone repo mới, giải nén mẫu trước:
+
+```bash
+./tools/unpack_samples.sh
+```
+
 Cấu trúc dữ liệu:
 
 ```
