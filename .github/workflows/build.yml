@@ -163,17 +163,31 @@ jobs:
           cp artifacts/forward-proxy.exe artifacts/forward-proxy.bat release/forward-proxy-windows/
           cp artifacts/forward-proxy-README.txt release/forward-proxy-windows/README.txt
           (cd release/forward-proxy-windows && zip -qr ../forward-proxy-windows.zip .)
-          ls -lh release/*.zip
+
+          # Attach ca binary raw, khong chi zip.
+          cp artifacts/captcha-server artifacts/captcha-server.exe artifacts/captcha-server-macos-arm64 artifacts/forward-proxy.exe release/
+          cp artifacts/ctc_model.bin artifacts/config.example.json artifacts/README.md release/
+          ls -lh release/*.zip release/captcha-server* release/forward-proxy.exe release/ctc_model.bin
 
       - name: publish
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          files=(
+            release/*.zip
+            release/captcha-server
+            release/captcha-server.exe
+            release/captcha-server-macos-arm64
+            release/forward-proxy.exe
+            release/ctc_model.bin
+            release/config.example.json
+            release/README.md
+          )
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" release/*.zip --clobber
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" release/*.zip \
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" \
               --title "$GITHUB_REF_NAME" \
               --generate-notes
           fi
