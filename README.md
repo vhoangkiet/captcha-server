@@ -84,8 +84,8 @@ Hoặc trong `./menu.sh` chọn **9) Bind** / **10) Unbind** / **11) Kiểm tra*
 
 **Windows:**
 
-- Double-click `run.bat` (tự xin quyền Administrator, bind → chạy → unbind).
-- Double-click `collect.bat` để chạy chế độ thu mẫu.
+- Chuột phải `run.bat` → **Run as administrator** (tự bind hosts → chạy port 80 → unbind khi thoát).
+- `collect.bat` cũng phải **Run as administrator**.
 - Hoặc chạy tay bằng Administrator:
 
 ```bat
