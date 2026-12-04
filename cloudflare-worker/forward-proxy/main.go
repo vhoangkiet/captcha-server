@@ -2,8 +2,9 @@
 // captcha.kietvh.io.vn rồi forward sang Cloudflare Worker.
 //
 // Build Windows (không cần cài gì):
-//   GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" \
-//     -o dist/forward-proxy.exe ./cloudflare-worker/forward-proxy
+//
+//	GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" \
+//	  -o dist/forward-proxy.exe ./cloudflare-worker/forward-proxy
 //
 // Chạy trên Windows: chuột phải forward-proxy.bat -> Run as administrator.
 package main
