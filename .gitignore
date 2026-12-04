@@ -7,3 +7,7 @@ config.json
 *.tmp
 __pycache__/
 *.pyc
+cloudflare-worker/node_modules/
+cloudflare-worker/.wrangler/
+cloudflare-worker/dist/
+cloudflare-worker/.dev.vars

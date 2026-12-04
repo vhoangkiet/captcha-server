@@ -1,0 +1,109 @@
+# Cloudflare Worker PoC — Captcha J2ME
+
+Worker chạy **toàn bộ OCR bằng JavaScript** (không cần Python/Go), cùng protocol
+AES-256-CBC + base64 với `captcha-server`.
+
+## Kết quả đo
+
+Chạy `node bench.mjs` trên 100 fixture holdout:
+
+```
+answer: 100/100 = 100.00%
+latency: avg 98.6 ms | min 97.7 ms | max 108.0 ms
+conf>=0.6: cover 90.0% | precision 100.00%
+```
+
+Chạy qua `wrangler dev` (workerd, cùng V8), gửi 100 request AES thật:
+
+```
+total 100 | ok 90 | skip 10 | wrong 0 | avg 112.5 ms/request
+```
+
+- Không sai ảnh nào trong số trả lời.
+- 10 ảnh bị skip vì confidence < 0.6 (đúng như thiết kế gating).
+- Bundle upload: **1.16 MiB** (gzip ~1.07 MiB).
+
+## Quan trọng: cần Workers Paid
+
+Model chạy ~100 ms CPU/ảnh. **Workers Free chỉ có 10 ms CPU/request**, nên sẽ bị
+kill. Phải dùng **Workers Paid** (~$5/tháng, 30 giây CPU/request). Với traffic nhỏ,
+$5/tháng là quá đủ.
+
+## Chạy local
+
+```bash
+cd cloudflare-worker
+npm install
+npm run dev          # http://localhost:8787
+```
+
+Test nhanh:
+
+```bash
+curl http://localhost:8787/healthz
+```
+
+Gửi request AES thật:
+
+```bash
+node test-local.mjs
+```
+
+## Deploy
+
+```bash
+cd cloudflare-worker
+npx wrangler login
+npm run deploy
+```
+
+Sau khi deploy, Worker có URL `https://captcha-worker.<account>.workers.dev`.
+Endpoint:
+
+- `GET /healthz`
+- `POST /` (hoặc `/deCaptcha`) — body base64 AES, JSON `{captchaText,...}`
+- `POST /` với header `msgType: getDefaultData` — trả config tối thiểu, có
+  `farmCodeData` (quick-care/quick-buy-products).
+
+## Vấn đề HTTP của client J2ME
+
+`*.workers.dev` **chỉ HTTPS**, trong khi client J2ME đang gọi `http://upxu.net`.
+Có 2 cách:
+
+1. **Sửa client sang HTTPS** rồi build lại jar — chỉ làm được nếu máy/emulator hỗ
+   trợ TLS.
+2. **Gắn custom domain** đã trỏ về Cloudflare, bật route cho Worker, tắt
+   "Always Use HTTPS" để phục vụ HTTP port 80, rồi sửa URL client sang domain đó.
+
+Không sửa client thì Worker không nhận được request, dù đã deploy.
+
+## Chưa port
+
+PoC mới làm:
+
+- `deCaptcha`
+- `getDefaultData`
+
+Các action còn lại (`getPeriodCaptcha`, `getFishing`, `getAvData`, `saveAvData`)
+chưa làm. Muốn thay hoàn toàn `captcha-server` thì port thêm từ
+`captcha-server/internal/api/game.go` (cần MD5 để derive key, Web Crypto không có
+MD5 sẵn).
+
+## Cấu trúc
+
+```
+cloudflare-worker/
+├── ctc_model.bin       # copy từ ../ctc_model.bin
+├── src/model.js        # parse CTC1 + conv/pool/matmul + CTC decode + map từ→số
+├── src/index.js        # Worker: AES, routing, endpoints
+├── bench.mjs           # benchmark Node (cùng V8)
+├── test-local.mjs      # gửi request AES tới wrangler dev
+├── wrangler.toml
+└── package.json
+```
+
+Khi model thay đổi, copy lại:
+
+```bash
+cp ../ctc_model.bin ./ctc_model.bin
+```

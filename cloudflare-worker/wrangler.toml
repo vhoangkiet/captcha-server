@@ -1,0 +1,12 @@
+name = "captcha-worker"
+main = "src/index.js"
+compatibility_date = "2026-07-15"
+
+# Import file .bin thành ArrayBuffer (model CTC).
+[[rules]]
+globs = ["**/*.bin"]
+type = "Data"
+fallthrough = true
+
+[observability]
+enabled = true
