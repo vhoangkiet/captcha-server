@@ -254,7 +254,12 @@ Cấu hình trong `config.json` (mục `game`):
   "fishing_color2": [0, 0, 0],
   "fishing_message": "Auto câu cá đã bật",
   "period_captcha_message": "Captcha: không giới hạn",
-  "farm_code_data": {},
+  "farm_code_data": {
+    "boss-farm-id": 43,
+    "quick-care": [27, 0, 0],
+    "quick-buy-products": [43, 1, 2],
+    "daily-report": [43, 2, 0]
+  },
   "event_matching_noti": [],
   "av_english": [],
   "av_vietnam": []
@@ -262,6 +267,11 @@ Cấu hình trong `config.json` (mục `game`):
 ```
 
 > `list_map` phải là danh sách số (mặc định `"0"`), `list_menu` phải đúng dạng `"Tên-số"` — nếu để rỗng client sẽ lỗi parse.
+>
+> `farm_code_data` **phải có** `quick-care` và `quick-buy-products` (lấy từ
+> `getDefaultData` của upxu.net). Nếu để `{}`, client sẽ báo thiếu cấu hình
+> `quick-buy-products`/`quick-care` và chức năng **Chăm farm** vào nông trại
+> nhưng không làm gì.
 
 ## Model MLP
 

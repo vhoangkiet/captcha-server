@@ -39,7 +39,12 @@
     "rotate_name": "",
     "event_chat": "",
     "fish_matching_noti": "",
-    "farm_code_data": {},
+    "farm_code_data": {
+      "boss-farm-id": 43,
+      "quick-care": [27, 0, 0],
+      "quick-buy-products": [43, 1, 2],
+      "daily-report": [43, 2, 0]
+    },
     "event_matching_noti": [],
     "fishing_status": 1,
     "fishing_color2": [
