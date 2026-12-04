@@ -119,6 +119,23 @@ cd ..
 ./run.sh 127.0.0.1:80
 ```
 
+### Bản Windows không cần cài gì
+
+`forward-proxy` được viết lại bằng Go (static), không cần Node/Python:
+
+```bash
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" \
+  -o dist/forward-proxy.exe ./cloudflare-worker/forward-proxy
+```
+
+- File chạy: `forward-proxy.exe` (~5 MB, không dependency).
+- Kèm `forward-proxy.bat` để tự xin quyền Administrator.
+- Đóng gói sẵn: `dist/forward-proxy-windows.zip` (exe + bat + README).
+- Trên Windows: sửa hosts `127.0.0.1 upxu.net`, chạy `forward-proxy.bat`
+  bằng Run as administrator.
+- CI cũng build exe này trong artifact `forward-proxy-windows` và file
+  `forward-proxy-windows.zip` khi tạo release.
+
 ## Chưa port
 
 PoC mới làm:

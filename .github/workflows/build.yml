@@ -79,6 +79,29 @@ jobs:
           go build -trimpath -ldflags "-s -w" -o "dist/${{ matrix.out }}" .
           cp config.example.json README.md ctc_model.bin dist/
 
+      - name: build forward proxy (windows)
+        if: matrix.target == 'windows-amd64'
+        env:
+          CGO_ENABLED: "0"
+          GOOS: windows
+          GOARCH: amd64
+        run: |
+          go build -trimpath -ldflags "-s -w" -o dist/forward-proxy.exe ./cloudflare-worker/forward-proxy
+          cp cloudflare-worker/forward-proxy/forward-proxy.bat dist/
+          cp cloudflare-worker/forward-proxy/README.txt dist/forward-proxy-README.txt
+
+      - name: upload forward proxy
+        if: matrix.target == 'windows-amd64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: forward-proxy-windows
+          path: |
+            dist/forward-proxy.exe
+            dist/forward-proxy.bat
+            dist/forward-proxy-README.txt
+          if-no-files-found: error
+          retention-days: 14
+
       - name: smoke test (linux)
         if: matrix.target == 'linux-amd64'
         run: |
@@ -135,6 +158,11 @@ jobs:
           pack linux-amd64 captcha-server
           pack windows-amd64 captcha-server.exe
           pack macos-arm64 captcha-server-macos-arm64
+
+          mkdir -p release/forward-proxy-windows
+          cp artifacts/forward-proxy.exe artifacts/forward-proxy.bat release/forward-proxy-windows/
+          cp artifacts/forward-proxy-README.txt release/forward-proxy-windows/README.txt
+          (cd release/forward-proxy-windows && zip -qr ../forward-proxy-windows.zip .)
           ls -lh release/*.zip
 
       - name: publish

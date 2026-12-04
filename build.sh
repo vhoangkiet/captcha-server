@@ -22,6 +22,7 @@ mkdir -p dist
 go build -trimpath -ldflags "-s -w" -o dist/captcha-server .
 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o dist/captcha-server.exe .
 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o dist/captcha-server-macos-arm64 .
+GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o dist/forward-proxy.exe ./cloudflare-worker/forward-proxy
 
 cp -f config.example.json dist/config.example.json
 cp -f README.md dist/README.md
