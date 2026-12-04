@@ -29,6 +29,17 @@ Model chạy ~100 ms CPU/ảnh. **Workers Free chỉ có 10 ms CPU/request**, n�
 kill. Phải dùng **Workers Paid** (~$5/tháng, 30 giây CPU/request). Với traffic nhỏ,
 $5/tháng là quá đủ.
 
+### Đã deploy thử production
+
+Custom domain: **`captcha.kietvh.io.vn`** (DNS + HTTP + HTTPS đều OK).
+
+- `GET /healthz` trả 200 qua cả `http://` và `https://`.
+- Một request `deCaptcha` đơn lẻ chạy đúng (`8988`).
+- Gửi 50 request liên tiếp: `ok=7`, `skip=4`, `fail=39` với lỗi Cloudflare
+  **1102 — Worker exceeded resource limits** (CPU limit).
+- Kết luận: plan hiện tại đang giới hạn CPU ~10ms/request; model ~100ms. Cần
+  **nâng lên Workers Paid** rồi deploy lại, không cần sửa code.
+
 ## Chạy local
 
 ```bash
@@ -57,7 +68,8 @@ npx wrangler login
 npm run deploy
 ```
 
-Sau khi deploy, Worker có URL `https://captcha-worker.<account>.workers.dev`.
+Sau khi deploy, Worker có URL `https://captcha-worker.<account>.workers.dev`
+và custom domain `https://captcha.kietvh.io.vn` (HTTP cũng chạy).
 Endpoint:
 
 - `GET /healthz`

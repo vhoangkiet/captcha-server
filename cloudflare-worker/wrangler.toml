@@ -1,6 +1,12 @@
 name = "captcha-worker"
 main = "src/index.js"
 compatibility_date = "2026-07-15"
+workers_dev = true
+
+# Custom domain: tạo DNS record + route cho Worker.
+routes = [
+  { pattern = "captcha.kietvh.io.vn", custom_domain = true }
+]
 
 # Import file .bin thành ArrayBuffer (model CTC).
 [[rules]]
