@@ -136,6 +136,27 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" \
 - CI cũng build exe này trong artifact `forward-proxy-windows` và file
   `forward-proxy-windows.zip` khi tạo release.
 
+### Nếu proxy trả 403
+
+403 là từ **Cloudflare**, không phải Worker (Worker trả 200/503). Các nguyên nhân
+thường gặp:
+
+- Bot Fight Mode / Browser Integrity Check chặn request J2ME (client không gửi
+  `User-Agent`).
+- WAF rule / Security Level / IP bị đánh dấu.
+- Request không khớp Host/route (proxy đã đổi Host đúng).
+
+Bản proxy mới:
+
+- Luôn gửi `User-Agent` giống trình duyệt.
+- Log thêm body lỗi khi upstream trả >= 400, ví dụ:
+  `upstream 403 (client UA="..."): ...error code...`
+- Thêm `Accept: */*` nếu thiếu.
+
+Nếu vẫn 403, vào Cloudflare Dashboard → Security → Events, lọc host
+`captcha.kietvh.io.vn`, xem Ray ID; tạm tắt Bot Fight Mode / Browser Integrity
+Check hoặc tạo WAF skip rule cho host đó.
+
 ## Chưa port
 
 PoC mới làm:
