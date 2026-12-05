@@ -1,4 +1,4 @@
-// CNN-CTC inference thuần JS cho Cloudflare Worker.
+// CNN-CTC inference thuần TypeScript cho Cloudflare Worker.
 // Model: ctc_model.bin (CTC1) do tools/export_ctc.py sinh ra.
 // Cùng thuật toán với internal/ctc/ctc.go, tối ưu cho V8.
 
@@ -9,7 +9,48 @@ const INPUT_H = 32;
 const CLASSES = 31;
 const STEPS = 40;
 
-const ARCH = [
+interface ArchSpec {
+  kh: number;
+  kw: number;
+  padT: number;
+  padL: number;
+  poolH: number;
+  poolW: number;
+  poolSH: number;
+  poolSW: number;
+}
+
+export interface ConvLayer extends ArchSpec {
+  outC: number;
+  inC: number;
+  w: Float32Array;
+  b: Float32Array;
+}
+
+export interface CnnModel {
+  convs: ConvLayer[];
+  headW: Float32Array;
+  headB: Float32Array;
+  dict: string[];
+}
+
+export interface SolveSuccess {
+  error?: undefined;
+  text: string;
+  answer: string;
+  conf: number;
+}
+
+export interface SolveFailure {
+  error: "unsupported" | "low" | "unmapped";
+  text?: string;
+  answer?: string;
+  conf: number;
+}
+
+export type SolveResult = SolveSuccess | SolveFailure;
+
+const ARCH: readonly ArchSpec[] = [
   { kh: 3, kw: 3, padT: 1, padL: 1, poolH: 2, poolW: 2, poolSH: 2, poolSW: 2 },
   { kh: 3, kw: 3, padT: 1, padL: 1, poolH: 2, poolW: 2, poolSH: 2, poolSW: 2 },
   { kh: 3, kw: 3, padT: 1, padL: 1, poolH: 2, poolW: 1, poolSH: 2, poolSW: 1 },
@@ -17,18 +58,20 @@ const ARCH = [
 ];
 
 const DIGIT_WORDS = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"];
-const WORD_DIGITS = Object.fromEntries(DIGIT_WORDS.map((w, i) => [w, String(i)]));
+const WORD_DIGITS: Record<string, string> = Object.fromEntries(
+  DIGIT_WORDS.map((w, i) => [w, String(i)]),
+);
 
-function toArrayBuffer(input) {
+function toArrayBuffer(input: ArrayBuffer | ArrayBufferView): ArrayBuffer {
   if (input instanceof ArrayBuffer) return input;
   if (ArrayBuffer.isView(input)) {
-    return input.buffer.slice(input.byteOffset, input.byteOffset + input.byteLength);
+    return input.buffer.slice(input.byteOffset, input.byteOffset + input.byteLength) as ArrayBuffer;
   }
   throw new Error("model không phải ArrayBuffer");
 }
 
 /** Đọc ctc_model.bin (CTC1) thành weights. */
-export function loadModel(input) {
+export function loadModel(input: ArrayBuffer | ArrayBufferView): CnnModel {
   const buffer = toArrayBuffer(input);
   const dv = new DataView(buffer);
   let off = 0;
@@ -36,18 +79,18 @@ export function loadModel(input) {
   if (magic !== "CTC1") throw new Error("model CTC không hợp lệ");
   off = 4;
 
-  const readI32 = () => {
+  const readI32 = (): number => {
     const v = dv.getInt32(off, true);
     off += 4;
     return v;
   };
-  const readF32 = (n) => {
+  const readF32 = (n: number): Float32Array => {
     const a = new Float32Array(buffer, off, n);
     off += n * 4;
     return a;
   };
 
-  const convs = ARCH.map((a) => {
+  const convs: ConvLayer[] = ARCH.map((a) => {
     const outC = readI32();
     const inC = readI32();
     const kh = readI32();
@@ -68,14 +111,16 @@ export function loadModel(input) {
 
   const dictLen = dv.getUint32(off, true);
   off += 4;
-  const dictText = new TextDecoder().decode(new Uint8Array(buffer, off, dictLen)).replace(/\n$/, "");
+  const dictText = new TextDecoder()
+    .decode(new Uint8Array(buffer, off, dictLen))
+    .replace(/\n$/, "");
   const dict = dictText.split("\n");
   if (dict.length !== CLASSES - 1) throw new Error("dict CTC không khớp");
   return { convs, headW, headB, dict };
 }
 
 /** Bitmap 2000 ký tự ('0' = mực) -> tensor 32x160, giá trị 0..1. */
-function preprocess(bitmap) {
+function preprocess(bitmap: string): Float32Array | null {
   if (bitmap.length !== WIDTH * HEIGHT) return null;
   const src = new Uint8Array(WIDTH * HEIGHT);
   let ink = 0;
@@ -115,7 +160,13 @@ function preprocess(bitmap) {
   return out;
 }
 
-function convRelu(input, inC, h, w, l) {
+function convRelu(
+  input: Float32Array,
+  inC: number,
+  h: number,
+  w: number,
+  l: ConvLayer,
+): [Float32Array, number, number] {
   const oh = h + 2 * l.padT - l.kh + 1;
   const ow = w + 2 * l.padL - l.kw + 1;
   const out = new Float32Array(l.outC * oh * ow);
@@ -154,7 +205,16 @@ function convRelu(input, inC, h, w, l) {
   return [out, oh, ow];
 }
 
-function maxPool(input, ch, h, w, kh, kw, sh, sw) {
+function maxPool(
+  input: Float32Array,
+  ch: number,
+  h: number,
+  w: number,
+  kh: number,
+  kw: number,
+  sh: number,
+  sw: number,
+): [Float32Array, number, number] {
   const oh = Math.floor((h - kh) / sh) + 1;
   const ow = Math.floor((w - kw) / sw) + 1;
   const out = new Float32Array(ch * oh * ow);
@@ -177,7 +237,7 @@ function maxPool(input, ch, h, w, kh, kw, sh, sw) {
   return [out, oh, ow];
 }
 
-function forward(model, input) {
+function forward(model: CnnModel, input: Float32Array): Float32Array {
   let x = input;
   let ch = 1;
   let h = INPUT_H;
@@ -201,7 +261,7 @@ function forward(model, input) {
   return logits;
 }
 
-function decode(logits, dict) {
+function decode(logits: Float32Array, dict: string[]): { text: string; conf: number } {
   let text = "";
   let prev = 0;
   let conf = 1;
@@ -224,14 +284,14 @@ function decode(logits, dict) {
   return { text, conf };
 }
 
-function levenshtein(a, b) {
+function levenshtein(a: string, b: string): number {
   const ra = Array.from(a);
   const rb = Array.from(b);
   const short = ra.length < rb.length ? ra : rb;
   const long = ra.length < rb.length ? rb : ra;
   let prev = Array.from({ length: short.length + 1 }, (_, i) => i);
   for (let i = 1; i <= long.length; i++) {
-    const cur = new Array(short.length + 1);
+    const cur = new Array<number>(short.length + 1);
     cur[0] = i;
     for (let j = 1; j <= short.length; j++) {
       const cost = long[i - 1] === short[j - 1] ? 0 : 1;
@@ -242,7 +302,7 @@ function levenshtein(a, b) {
   return prev[short.length];
 }
 
-function isSubsequence(s, sub) {
+function isSubsequence(s: string, sub: string): boolean {
   const r = Array.from(s);
   const t = Array.from(sub);
   let j = 0;
@@ -255,7 +315,7 @@ function isSubsequence(s, sub) {
 }
 
 /** "730bốn" -> "7304"; map mờ cho các từ bị đọc lệch. */
-export function textToAnswer(text) {
+export function textToAnswer(text: string): string | null {
   let i = 0;
   while (i < text.length && text[i] >= "0" && text[i] <= "9") i++;
   const head = text.slice(0, i);
@@ -293,7 +353,7 @@ export function textToAnswer(text) {
  * Giải captcha.
  * Trả về {text, answer, conf} hoặc {error:"unsupported"|"low"|"unmapped"}.
  */
-export function solve(model, bitmap, minConfidence = 0) {
+export function solve(model: CnnModel, bitmap: string, minConfidence = 0): SolveResult {
   const input = preprocess(bitmap);
   if (!input) return { error: "unsupported", conf: 0 };
   const logits = forward(model, input);

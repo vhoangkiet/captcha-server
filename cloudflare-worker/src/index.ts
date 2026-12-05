@@ -1,12 +1,33 @@
 // Cloudflare Worker cho captcha J2ME.
 // - AES-256-CBC + base64 giống hệt captcha-server (Go).
-// - Chạy model CNN-CTC bằng JS (không cần Python/Go).
+// - Chạy model CNN-CTC bằng TypeScript (không cần Python/Go).
 // - Port đủ action của backend upxu.net: deCaptcha, getDefaultData,
 //   getPeriodCaptcha, getFishing, getAvData, saveAvData.
 import modelBin from "../ctc_model.bin";
-import { loadModel, solve } from "./model.js";
-import { decryptText, deriveKey, encryptJson } from "./protocol.js";
-import { defaultDataResponse, gameActionPayload, makeGameConfig } from "./game.js";
+import { loadModel, solve } from "./model";
+import { decryptText, deriveKey, encryptJson } from "./protocol";
+import {
+  defaultDataResponse,
+  gameActionPayload,
+  makeGameConfig,
+  type GameConfig,
+} from "./game";
+
+interface Env {
+  AES_KEY?: string;
+  MIN_CONFIDENCE?: string;
+  REPLY_MODE?: string;
+  GAME_CONFIG?: string;
+}
+
+type ReplyMode = "guess" | "skip" | "collect" | "disable";
+
+interface Config {
+  aesKey: string;
+  minConfidence: number;
+  replyMode: ReplyMode;
+  game: GameConfig;
+}
 
 const DEFAULT_KEY = "k5NZbgYM1FCYJfFzBqkWiuRIpKQ2rWgb";
 const DEFAULT_MIN_CONFIDENCE = 0.6;
@@ -14,7 +35,7 @@ const MAX_BODY_BYTES = 4 * 1024 * 1024;
 const encoder = new TextEncoder();
 
 // Action phụ dùng key = md5hex("_TênAction") — đúng như tv.j() phía client.
-const DERIVED_ACTIONS = {
+const DERIVED_ACTIONS: Record<string, string> = {
   getperiodcaptcha: "_getPeriodCaptcha",
   getfishing: "_getFishing",
   getavdata: "_getAvData",
@@ -23,17 +44,17 @@ const DERIVED_ACTIONS = {
 
 const model = loadModel(modelBin);
 const stats = { started: 0, total: 0, solved: 0, failed: 0 };
-const configCache = new WeakMap();
+const configCache = new WeakMap<object, Config>();
 
-function readConfig(env) {
-  if (env && typeof env === "object" && configCache.has(env)) return configCache.get(env);
+function readConfig(env: Env | undefined): Config {
+  if (env && typeof env === "object" && configCache.has(env)) return configCache.get(env)!;
 
-  const source = env && typeof env === "object" ? env : {};
+  const source: Env = env && typeof env === "object" ? env : {};
   let aesKey = typeof source.AES_KEY === "string" ? source.AES_KEY.trim() : "";
   const keyLen = encoder.encode(aesKey).length;
   if (keyLen !== 16 && keyLen !== 24 && keyLen !== 32) aesKey = DEFAULT_KEY;
 
-  let minConfidence = Number.parseFloat(source.MIN_CONFIDENCE);
+  let minConfidence = Number.parseFloat(source.MIN_CONFIDENCE ?? "");
   if (!Number.isFinite(minConfidence) || minConfidence <= 0 || minConfidence >= 1) {
     minConfidence = DEFAULT_MIN_CONFIDENCE;
   }
@@ -41,32 +62,32 @@ function readConfig(env) {
   let replyMode = String(source.REPLY_MODE || "guess").trim().toLowerCase();
   if (!["guess", "skip", "collect", "disable"].includes(replyMode)) replyMode = "guess";
 
-  let gameOverrides = {};
+  let gameOverrides: unknown = {};
   if (typeof source.GAME_CONFIG === "string" && source.GAME_CONFIG.trim() !== "") {
     try {
       gameOverrides = JSON.parse(source.GAME_CONFIG);
     } catch (e) {
-      console.log("GAME_CONFIG không phải JSON hợp lệ:", e.message);
+      console.log("GAME_CONFIG không phải JSON hợp lệ:", (e as Error).message);
     }
   }
 
-  const cfg = {
+  const cfg: Config = {
     aesKey,
     minConfidence,
-    replyMode,
+    replyMode: replyMode as ReplyMode,
     game: makeGameConfig(gameOverrides),
   };
   if (env && typeof env === "object") configCache.set(env, cfg);
   return cfg;
 }
 
-const CORS_HEADERS = {
+const CORS_HEADERS: Record<string, string> = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET,POST,OPTIONS",
   "access-control-allow-headers": "content-type,msgType",
 };
 
-function jsonReply(obj, status = 200) {
+function jsonReply(obj: unknown, status = 200): Response {
   return new Response(JSON.stringify(obj), {
     status,
     headers: {
@@ -77,7 +98,7 @@ function jsonReply(obj, status = 200) {
   });
 }
 
-async function encryptedReply(obj, key) {
+async function encryptedReply(obj: unknown, key: string): Promise<Response> {
   return new Response(await encryptJson(obj, key), {
     headers: {
       ...CORS_HEADERS,
@@ -87,11 +108,17 @@ async function encryptedReply(obj, key) {
   });
 }
 
-function emptyReply(status) {
+function emptyReply(status: number): Response {
   return new Response(null, { status, headers: CORS_HEADERS });
 }
 
-async function decryptRequest(request, key) {
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+async function decryptRequest(request: Request, key: string): Promise<unknown> {
   const body = await request.text();
   if (body.length === 0 || body.length > MAX_BODY_BYTES) {
     throw new Error("body rỗng hoặc quá lớn");
@@ -100,7 +127,7 @@ async function decryptRequest(request, key) {
   return JSON.parse(plain);
 }
 
-async function handleCaptcha(request, cfg) {
+async function handleCaptcha(request: Request, cfg: Config): Promise<Response> {
   stats.total++;
 
   const body = await request.text();
@@ -108,14 +135,13 @@ async function handleCaptcha(request, cfg) {
     return encryptedReply({ status: 0, message: "dữ liệu không hợp lệ" }, cfg.aesKey);
   }
 
-  let req;
+  let req: Record<string, unknown>;
   try {
-    req = JSON.parse(await decryptText(body, cfg.aesKey));
+    req = asRecord(JSON.parse(await decryptText(body, cfg.aesKey)));
   } catch (e) {
-    console.log("decrypt error:", e.message);
+    console.log("decrypt error:", (e as Error).message);
     return encryptedReply({ status: 0, message: "dữ liệu không hợp lệ" }, cfg.aesKey);
   }
-  if (!req || typeof req !== "object") req = {};
 
   const bitmap = req.captchaText;
   if (typeof bitmap !== "string" || bitmap === "") {
@@ -126,7 +152,9 @@ async function handleCaptcha(request, cfg) {
   // lại auto, không tính pin sai). Worker không lưu được sample ra đĩa.
   if (cfg.replyMode === "skip" || cfg.replyMode === "collect") {
     stats.failed++;
-    console.log(`captcha user=${req.userName || ""} len=${bitmap.length} -> SKIP (${cfg.replyMode})`);
+    console.log(
+      `captcha user=${String(req.userName || "")} len=${bitmap.length} -> SKIP (${cfg.replyMode})`,
+    );
     return emptyReply(503);
   }
 
@@ -137,7 +165,7 @@ async function handleCaptcha(request, cfg) {
   if (res.error) {
     stats.failed++;
     console.log(
-      `captcha user=${req.userName || ""} -> SKIP ${res.error} (${ms}ms, text=${JSON.stringify(res.text || "")}, conf=${res.conf || 0})`,
+      `captcha user=${String(req.userName || "")} -> SKIP ${res.error} (${ms}ms, text=${JSON.stringify(res.text || "")}, conf=${res.conf || 0})`,
     );
     if (cfg.replyMode === "disable") {
       return encryptedReply({ status: 0, message: "captcha không đủ rõ" }, cfg.aesKey);
@@ -147,37 +175,36 @@ async function handleCaptcha(request, cfg) {
 
   stats.solved++;
   console.log(
-    `captcha user=${req.userName || ""} -> ${res.answer} (doc ${JSON.stringify(res.text)}, conf=${res.conf.toFixed(3)}, ${ms}ms)`,
+    `captcha user=${String(req.userName || "")} -> ${res.answer} (doc ${JSON.stringify(res.text)}, conf=${res.conf.toFixed(3)}, ${ms}ms)`,
   );
   return encryptedReply({ status: 1, captcha: res.answer }, cfg.aesKey);
 }
 
-async function handleGameAction(action, request, cfg) {
+async function handleGameAction(action: string, request: Request, cfg: Config): Promise<Response> {
   const canonical = DERIVED_ACTIONS[action];
   const key = deriveKey(canonical);
-  let req;
+  let req: Record<string, unknown>;
   try {
-    req = await decryptRequest(request, key);
+    req = asRecord(await decryptRequest(request, key));
   } catch (e) {
-    console.log(`${canonical} decrypt error:`, e.message);
+    console.log(`${canonical} decrypt error:`, (e as Error).message);
     if (action === "saveavdata") return encryptedReply({ status: 1 }, key);
     return encryptedReply({ status: 0, message: "dữ liệu không hợp lệ" }, key);
   }
-  if (!req || typeof req !== "object") req = {};
 
   const payload = gameActionPayload(action, req, cfg.game);
   if (action === "saveavdata") {
     console.log(
-      `saveAvData user=${req.userName || ""} type=${JSON.stringify(req.type || "")} q=${JSON.stringify(req.question || "")} a=${JSON.stringify(req.answer || "")}`,
+      `saveAvData user=${String(req.userName || "")} type=${JSON.stringify(req.type || "")} q=${JSON.stringify(req.question || "")} a=${JSON.stringify(req.answer || "")}`,
     );
   } else {
-    console.log(`${canonical} user=${req.userName || ""} time=${req.time ?? 0}`);
+    console.log(`${canonical} user=${String(req.userName || "")} time=${String(req.time ?? 0)}`);
   }
   return encryptedReply(payload, key);
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request: Request, env: Env): Promise<Response> {
     if (stats.started === 0) stats.started = Date.now();
     const cfg = readConfig(env);
     const url = new URL(request.url);
@@ -197,7 +224,11 @@ export default {
         requests: stats.total,
         solved: stats.solved,
         failed: stats.failed,
-        actions: ["deCaptcha", "getDefaultData", ...Object.keys(DERIVED_ACTIONS).map((a) => DERIVED_ACTIONS[a].slice(1))],
+        actions: [
+          "deCaptcha",
+          "getDefaultData",
+          ...Object.keys(DERIVED_ACTIONS).map((a) => DERIVED_ACTIONS[a].slice(1)),
+        ],
       });
     }
 
@@ -237,7 +268,7 @@ export default {
         cfg.aesKey,
       );
     } catch (e) {
-      console.log("unhandled error:", e && e.stack ? e.stack : e);
+      console.log("unhandled error:", e instanceof Error ? e.stack : e);
       return encryptedReply({ status: 0, message: "lỗi server" }, cfg.aesKey);
     }
   },

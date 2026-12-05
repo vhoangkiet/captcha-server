@@ -6,11 +6,18 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "bench": "node bench.mjs",
-    "test": "node --test test-actions.mjs",
-    "smoke": "node test-local.mjs"
+    "bench": "tsx bench.ts",
+    "test": "tsx --test test-actions.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "check": "npm run typecheck && npm test",
+    "smoke": "tsx test-local.ts",
+    "forward": "tsx forward-upxu-to-worker.ts"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
     "wrangler": "^4.0.0"
   }
 }

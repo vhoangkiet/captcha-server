@@ -1,11 +1,11 @@
 # Cloudflare Worker PoC — Captcha J2ME
 
-Worker chạy **toàn bộ OCR bằng JavaScript** (không cần Python/Go), cùng protocol
+Worker chạy **toàn bộ OCR bằng TypeScript** (không cần Python/Go), cùng protocol
 AES-256-CBC + base64 với `captcha-server`.
 
 ## Kết quả đo
 
-Chạy `node bench.mjs` trên 100 fixture holdout:
+Chạy `npm run bench` trên 100 fixture holdout:
 
 ```
 answer: 100/100 = 100.00%
@@ -57,7 +57,7 @@ curl http://localhost:8787/healthz
 Gửi request AES thật:
 
 ```bash
-node test-local.mjs
+npm run smoke
 ```
 
 ## Deploy
@@ -97,7 +97,7 @@ dùng proxy local:
 
 ```bash
 # /etc/hosts đã có: 127.0.0.1 upxu.net
-sudo node forward-upxu-to-worker.mjs
+sudo npx tsx forward-upxu-to-worker.ts
 ```
 
 Proxy nhận request `Host: upxu.net`, đổi thành `captcha.kietvh.io.vn`, rồi
@@ -172,7 +172,7 @@ Worker giờ xử lý đủ backend phụ của `captcha-server` (Go):
 
 - `getPeriodCaptcha` / `getFishing` / `getAvData` echo đúng `time` (ms) client gửi.
 - `getAvData` base64 hoá `question`/`answer` bằng UTF-8 giống Go.
-- Web Crypto không có MD5 nên Worker dùng MD5 thuần JS (`src/md5.js`) để tạo key.
+- Web Crypto không có MD5 nên Worker dùng MD5 thuần TypeScript (`src/md5.ts`) để tạo key.
 - `deCaptcha` hỗ trợ `reply_mode` giống Go: `guess` (mặc định), `skip`/`collect`
   (503, không gửi đáp án), `disable` (lỗi trả `status:0`). Worker không lưu được
   sample ra đĩa; muốn thu mẫu thì chạy bản Go hoặc gắn R2/KV.
@@ -201,9 +201,11 @@ Ví dụ `GAME_CONFIG`:
 ## Test
 
 ```bash
-npm test        # MD5 + AES + payload action (không cần wrangler)
-npm run dev     # cửa sổ 1
-npm run smoke   # cửa sổ 2: gửi AES thật qua mọi action
+npm run typecheck  # tsc --noEmit cho toàn bộ Worker + script
+npm test           # MD5 + AES + payload action (không cần wrangler)
+npm run dev        # cửa sổ 1
+npm run smoke      # cửa sổ 2: gửi AES thật qua mọi action
+npm run bench      # benchmark model CTC trên 100 fixture
 ```
 
 `npm run smoke` kiểm tra `getDefaultData`, 4 action phụ (echo `time`, status,
@@ -219,14 +221,17 @@ WORKER_URL=https://captcha.kietvh.io.vn npm run smoke
 ```
 cloudflare-worker/
 ├── ctc_model.bin       # copy từ ../ctc_model.bin
-├── src/model.js        # parse CTC1 + conv/pool/matmul + CTC decode + map từ→số
-├── src/index.js        # Worker: routing, captcha, health
-├── src/md5.js          # MD5 thuần JS để derive key action phụ
-├── src/protocol.js     # AES-256-CBC + base64 + deriveKey
-├── src/game.js         # config + payload getDefaultData/getPeriodCaptcha/...
-├── bench.mjs           # benchmark Node (cùng V8)
-├── test-actions.mjs    # test MD5/AES/payload, không cần wrangler
-├── test-local.mjs      # gửi request AES tới wrangler dev
+├── src/model.ts        # parse CTC1 + conv/pool/matmul + CTC decode + map từ→số
+├── src/index.ts        # Worker: routing, captcha, health
+├── src/md5.ts          # MD5 thuần TypeScript để derive key action phụ
+├── src/protocol.ts     # AES-256-CBC + base64 + deriveKey
+├── src/game.ts         # config + payload getDefaultData/getPeriodCaptcha/...
+├── src/types.d.ts      # khai báo module *.bin
+├── bench.ts            # benchmark Node (cùng V8)
+├── test-actions.ts     # test MD5/AES/payload, không cần wrangler
+├── test-local.ts       # gửi request AES tới wrangler dev
+├── forward-upxu-to-worker.ts
+├── tsconfig.json
 ├── wrangler.toml
 └── package.json
 ```

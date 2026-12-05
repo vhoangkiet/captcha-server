@@ -362,7 +362,7 @@ captcha, các action khác nên để nguyên `upxu.net`.
 
 ## Bản Cloudflare Worker
 
-Có bản chạy hoàn toàn trên Cloudflare Workers bằng JavaScript (không cần Go/Python),
+Có bản chạy hoàn toàn trên Cloudflare Workers bằng TypeScript (không cần Go/Python),
 cùng protocol AES và đã port đủ action: `deCaptcha`, `getDefaultData`,
 `getPeriodCaptcha`, `getFishing`, `getAvData`, `saveAvData`.
 Xem [`cloudflare-worker/README.md`](cloudflare-worker/README.md).

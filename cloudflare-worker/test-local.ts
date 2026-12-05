@@ -1,36 +1,48 @@
 // Gửi request AES thật tới wrangler dev / Worker đã deploy.
-// Chạy: node test-local.mjs
-//   WORKER_URL=https://captcha.kietvh.io.vn node test-local.mjs
+// Chạy: npm run smoke
+//   WORKER_URL=https://captcha.kietvh.io.vn npm run smoke
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+interface CaptchaSample {
+  file: string;
+  bitmap: string;
+  expect: string;
+}
+
+interface ActionCase {
+  action: string;
+  key: string;
+  payload: Record<string, unknown>;
+}
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const base = process.env.WORKER_URL || "http://127.0.0.1:8787";
 const RAW_KEY = "k5NZbgYM1FCYJfFzBqkWiuRIpKQ2rWgb";
 const items = JSON.parse(
   fs.readFileSync(path.join(here, "..", "internal", "ctc", "testdata", "samples.json"), "utf8"),
-);
+) as CaptchaSample[];
 
-function keyFor(action) {
+function keyFor(action: string): string {
   return crypto.createHash("md5").update(action).digest("hex");
 }
 
-function encrypt(obj, key = RAW_KEY) {
+function encrypt(obj: unknown, key = RAW_KEY): string {
   const c = crypto.createCipheriv("aes-256-cbc", Buffer.from(key), Buffer.alloc(16));
   return Buffer.concat([c.update(JSON.stringify(obj)), c.final()]).toString("base64");
 }
 
-function decrypt(b64, key = RAW_KEY) {
+function decrypt(b64: string, key = RAW_KEY): Record<string, any> {
   const d = crypto.createDecipheriv("aes-256-cbc", Buffer.from(key), Buffer.alloc(16));
   return JSON.parse(
     Buffer.concat([d.update(Buffer.from(b64, "base64")), d.final()]).toString("utf8"),
   );
 }
 
-async function post(msgType, body) {
+async function post(msgType: string, body: string): Promise<{ status: number; text: string }> {
   const res = await fetch(`${base}/`, {
     method: "POST",
     headers: { "content-type": "application/json; charset=utf-8", msgType },
@@ -39,12 +51,12 @@ async function post(msgType, body) {
   return { status: res.status, text: await res.text() };
 }
 
-let res = await fetch(`${base}/healthz`);
-assert.equal(res.status, 200);
-console.log("health:", await res.text());
+const healthRes = await fetch(`${base}/healthz`);
+assert.equal(healthRes.status, 200);
+console.log("health:", await healthRes.text());
 
 // getDefaultData: body plain "get", key thô.
-res = await post("getDefaultData", "get");
+let res = await post("getDefaultData", "get");
 assert.equal(res.status, 200);
 let out = decrypt(res.text);
 assert.equal(out.version, "Avatar26118");
@@ -52,11 +64,23 @@ assert.ok(out.farmCodeData["quick-care"]);
 console.log("farmCodeData:", JSON.stringify(out.farmCodeData));
 
 // Các action phụ dùng key md5hex("_TênAction").
-const cases = [
-  { action: "getPeriodCaptcha", key: "_getPeriodCaptcha", payload: { time: 1712345678901, userName: "test" } },
-  { action: "getFishing", key: "_getFishing", payload: { time: 1712345678902, userName: "test" } },
+const cases: ActionCase[] = [
+  {
+    action: "getPeriodCaptcha",
+    key: "_getPeriodCaptcha",
+    payload: { time: 1712345678901, userName: "test" },
+  },
+  {
+    action: "getFishing",
+    key: "_getFishing",
+    payload: { time: 1712345678902, userName: "test" },
+  },
   { action: "getAvData", key: "_getAvData", payload: { time: 1712345678903 } },
-  { action: "saveAvData", key: "_saveAvData", payload: { time: 1712345678904, question: "hello", answer: "xin chào", type: "vietnam" } },
+  {
+    action: "saveAvData",
+    key: "_saveAvData",
+    payload: { time: 1712345678904, question: "hello", answer: "xin chào", type: "vietnam" },
+  },
 ];
 
 for (const c of cases) {

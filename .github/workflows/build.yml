@@ -58,6 +58,10 @@ jobs:
         working-directory: cloudflare-worker
         run: npm ci
 
+      - name: typecheck
+        working-directory: cloudflare-worker
+        run: npm run typecheck
+
       - name: test
         working-directory: cloudflare-worker
         run: npm test

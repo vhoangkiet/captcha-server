@@ -1,8 +1,66 @@
 // Cấu hình + payload cho các action phụ của backend upxu.net.
 // Tương đương internal/api/game.go bên captcha-server (Go).
-import { textToB64 } from "./protocol.js";
+import { textToB64 } from "./protocol";
 
-export const DEFAULT_GAME_CONFIG = {
+export interface AvItem {
+  question: string;
+  answer: string;
+}
+
+export interface GameConfig {
+  version: string;
+  headNoti: string;
+  mainNoti: string;
+  updateNoti: string;
+  isEventSupport: boolean;
+  isAutoLogin: boolean;
+  isDraw: boolean;
+  listNPC: string;
+  listMap: string;
+  listMenu: string;
+  listBlockUsers: string;
+  roamingTime: number;
+  maxArea: number;
+  delayWheel: number;
+  rotateCode: number;
+  rotateName: string;
+  eventChat: string;
+  fishMatchingNoti: string;
+  farmCodeData: Record<string, number | number[]>;
+  eventMatchingNoti: unknown[];
+  fishingStatus: number;
+  fishingColor2: [number, number, number];
+  fishingMessage: string;
+  periodCaptchaMessage: string;
+  avEnglish: AvItem[];
+  avVietnam: AvItem[];
+}
+
+export type DefaultDataResponse = Pick<
+  GameConfig,
+  | "version"
+  | "headNoti"
+  | "mainNoti"
+  | "updateNoti"
+  | "isEventSupport"
+  | "isAutoLogin"
+  | "isDraw"
+  | "listNPC"
+  | "listMap"
+  | "listMenu"
+  | "listBlockUsers"
+  | "roamingTime"
+  | "maxArea"
+  | "delayWheel"
+  | "rotateCode"
+  | "rotateName"
+  | "eventChat"
+  | "fishMatchingNoti"
+  | "farmCodeData"
+  | "eventMatchingNoti"
+>;
+
+export const DEFAULT_GAME_CONFIG: GameConfig = {
   version: "Avatar26118",
   headNoti: "",
   mainNoti: "Chúc bạn cày cuốc vui vẻ! Nhớ giữ nick cẩn thận nhé!",
@@ -45,14 +103,15 @@ export const GAME_ACTIONS = new Set([
   "saveavdata",
 ]);
 
-function mergeGameConfig(overrides) {
+function mergeGameConfig(overrides: unknown): GameConfig {
   if (!overrides || typeof overrides !== "object" || Array.isArray(overrides)) {
     return { ...DEFAULT_GAME_CONFIG };
   }
-  const g = { ...DEFAULT_GAME_CONFIG, ...overrides };
+  const o = overrides as Partial<GameConfig>;
+  const g: GameConfig = { ...DEFAULT_GAME_CONFIG, ...o };
   const farm =
-    overrides.farmCodeData && typeof overrides.farmCodeData === "object"
-      ? overrides.farmCodeData
+    o.farmCodeData && typeof o.farmCodeData === "object" && !Array.isArray(o.farmCodeData)
+      ? o.farmCodeData
       : {};
   g.farmCodeData = { ...DEFAULT_GAME_CONFIG.farmCodeData, ...farm };
   if (!Array.isArray(g.eventMatchingNoti)) g.eventMatchingNoti = [];
@@ -74,12 +133,12 @@ function mergeGameConfig(overrides) {
 }
 
 /** Chuẩn hoá object trong env GAME_CONFIG (JSON) hoặc config mặc định. */
-export function makeGameConfig(overrides) {
+export function makeGameConfig(overrides?: unknown): GameConfig {
   return mergeGameConfig(overrides);
 }
 
 /** Response getDefaultData — chỉ gồm các field client đọc. */
-export function defaultDataResponse(g) {
+export function defaultDataResponse(g: GameConfig): DefaultDataResponse {
   return {
     version: g.version,
     headNoti: g.headNoti,
@@ -104,19 +163,26 @@ export function defaultDataResponse(g) {
   };
 }
 
-function encodeAv(items) {
-  return items.map((it) => ({
-    question: textToB64(String(it?.question ?? "")),
-    answer: textToB64(String(it?.answer ?? "")),
-  }));
+function encodeAv(items: unknown[]): AvItem[] {
+  return items.map((item) => {
+    const it = item && typeof item === "object" ? (item as Partial<AvItem>) : {};
+    return {
+      question: textToB64(String(it.question ?? "")),
+      answer: textToB64(String(it.answer ?? "")),
+    };
+  });
 }
 
 /**
  * Payload trả cho từng action phụ. `req` là JSON client gửi (đã giải mã).
  * time phải echo đúng giá trị client gửi (ms).
  */
-export function gameActionPayload(action, req, g) {
-  const time = req && req.time !== undefined ? req.time : 0;
+export function gameActionPayload(
+  action: string,
+  req: Record<string, unknown>,
+  g: GameConfig,
+): Record<string, unknown> | null {
+  const time = req.time !== undefined ? req.time : 0;
   switch (action) {
     case "getperiodcaptcha":
       return { time, message: g.periodCaptchaMessage };

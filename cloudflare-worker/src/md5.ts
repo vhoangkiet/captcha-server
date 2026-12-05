@@ -3,7 +3,7 @@
 // key = md5hex("_getPeriodCaptcha") cho các action phụ (tv.j()).
 // Chỉ dùng để tạo key, không dùng cho mục đích bảo mật.
 
-const SHIFT = [
+const SHIFT: readonly number[] = [
   7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
   5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
   4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
@@ -16,7 +16,7 @@ for (let i = 0; i < 64; i++) {
   K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) >>> 0;
 }
 
-function toBytes(input) {
+function toBytes(input: string | ArrayBuffer | ArrayBufferView): Uint8Array {
   if (typeof input === "string") return new TextEncoder().encode(input);
   if (input instanceof Uint8Array) return input;
   if (ArrayBuffer.isView(input)) {
@@ -27,7 +27,7 @@ function toBytes(input) {
 }
 
 /** Trả về digest MD5 dạng hex lowercase (32 ký tự). */
-export function md5hex(input) {
+export function md5hex(input: string | ArrayBuffer | ArrayBufferView): string {
   const bytes = toBytes(input);
   const bitLen = bytes.length * 8;
 
@@ -56,8 +56,8 @@ export function md5hex(input) {
     let d = d0;
 
     for (let i = 0; i < 64; i++) {
-      let f;
-      let g;
+      let f: number;
+      let g: number;
       if (i < 16) {
         f = (b & c) | (~b & d);
         g = i;

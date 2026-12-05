@@ -1,16 +1,16 @@
-// Test logic thuần JS (không cần wrangler): MD5, AES protocol, payload action.
-// Chạy: node --test test-actions.mjs   (hoặc npm test)
+// Test logic thuần TypeScript (không cần wrangler): MD5, AES protocol, payload action.
+// Chạy: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import { md5hex } from "./src/md5.js";
-import { decryptText, deriveKey, encryptJson } from "./src/protocol.js";
+import { md5hex } from "./src/md5";
+import { decryptText, deriveKey, encryptJson } from "./src/protocol";
 import {
   DEFAULT_GAME_CONFIG,
   defaultDataResponse,
   gameActionPayload,
   makeGameConfig,
-} from "./src/game.js";
+} from "./src/game";
 
 const KEY = "k5NZbgYM1FCYJfFzBqkWiuRIpKQ2rWgb";
 
@@ -75,14 +75,14 @@ test("action payload echo đúng time", () => {
   assert.deepEqual(period, { time: 1712345678901, message: g.periodCaptchaMessage });
 
   const fishing = gameActionPayload("getfishing", { time: 1712345678902 }, g);
-  assert.equal(fishing.time, 1712345678902);
-  assert.equal(fishing.status, 1);
-  assert.deepEqual(fishing.color2, [0, 0, 0]);
+  assert.equal(fishing?.time, 1712345678902);
+  assert.equal(fishing?.status, 1);
+  assert.deepEqual(fishing?.color2, [0, 0, 0]);
 
   const av = gameActionPayload("getavdata", { time: 1712345678903 }, g);
-  assert.equal(av.time, 1712345678903);
-  assert.ok(Array.isArray(av.english));
-  assert.ok(Array.isArray(av.vietnam));
+  assert.equal(av?.time, 1712345678903);
+  assert.ok(Array.isArray(av?.english));
+  assert.ok(Array.isArray(av?.vietnam));
 
   assert.deepEqual(gameActionPayload("saveavdata", { time: 1 }, g), { status: 1 });
 });
@@ -92,7 +92,10 @@ test("getAvData base64 UTF-8 giống Go", () => {
     avEnglish: [{ question: "hello", answer: "world" }],
     avVietnam: [{ question: "xin chào", answer: "tạm biệt" }],
   });
-  const out = gameActionPayload("getavdata", { time: 1 }, g);
+  const out = gameActionPayload("getavdata", { time: 1 }, g) as {
+    english: { question: string; answer: string }[];
+    vietnam: { question: string; answer: string }[];
+  };
   assert.equal(Buffer.from(out.english[0].question, "base64").toString("utf8"), "hello");
   assert.equal(Buffer.from(out.vietnam[0].question, "base64").toString("utf8"), "xin chào");
   assert.equal(Buffer.from(out.vietnam[0].answer, "base64").toString("utf8"), "tạm biệt");
