@@ -12,15 +12,15 @@ import (
 	"strings"
 	"testing"
 
-	"captcha-server/go-server/infrastructure/license"
-	"captcha-server/go-server/ocr"
-	"captcha-server/go-server/protocol"
+	"captcha-server/infrastructure/license"
+	"captcha-server/ocr"
+	"captcha-server/protocol"
 )
 
 func newTestServer(t *testing.T) *httptest.Server {
 	t.Helper()
 
-	modelBytes, err := os.ReadFile("../../captcha.bin")
+	modelBytes, err := os.ReadFile("../captcha.bin")
 	if err != nil {
 		t.Fatalf("đọc captcha.bin: %v", err)
 	}
@@ -318,7 +318,7 @@ func TestUnknownAction(t *testing.T) {
 }
 
 func TestSkipModeCollectsWithoutAnswer(t *testing.T) {
-	modelBytes, err := os.ReadFile("../../captcha.bin")
+	modelBytes, err := os.ReadFile("../captcha.bin")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,7 +4,7 @@
 // Build Windows (không cần cài gì):
 //
 //	GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" \
-//	  -o dist/forward-proxy.exe ./cf-woker-server/forward-proxy
+//	  -o dist/forward-proxy.exe ./go-server/forward-proxy
 //
 // Chạy trên Windows: chuột phải forward-proxy.bat -> Run as administrator.
 package main

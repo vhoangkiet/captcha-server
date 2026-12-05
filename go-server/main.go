@@ -15,14 +15,14 @@ import (
 	"syscall"
 	"time"
 
-	"captcha-server/go-server/api"
-	"captcha-server/go-server/cnn"
-	"captcha-server/go-server/ctc"
-	"captcha-server/go-server/hosts"
-	"captcha-server/go-server/infrastructure/persistence/json"
-	"captcha-server/go-server/infrastructure/license"
-	"captcha-server/go-server/mlp"
-	"captcha-server/go-server/ocr"
+	"captcha-server/api"
+	"captcha-server/cnn"
+	"captcha-server/ctc"
+	"captcha-server/hosts"
+	"captcha-server/infrastructure/license"
+	"captcha-server/infrastructure/persistence/json"
+	"captcha-server/mlp"
+	"captcha-server/ocr"
 )
 
 const version = "0.1.0"

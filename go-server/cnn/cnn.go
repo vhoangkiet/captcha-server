@@ -7,7 +7,7 @@ import (
 	"math"
 	"os"
 
-	"captcha-server/go-server/mlp"
+	"captcha-server/mlp"
 )
 
 var (

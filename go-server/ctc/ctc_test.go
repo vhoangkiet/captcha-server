@@ -32,7 +32,7 @@ func loadFixture(t *testing.T) []fixture {
 
 func loadTestModel(t *testing.T) *Model {
 	t.Helper()
-	m, err := Load("../../ctc_model.bin")
+	m, err := Load("../ctc_model.bin")
 	if err != nil {
 		t.Fatalf("nạp model CTC: %v", err)
 	}
@@ -102,7 +102,7 @@ func TestLowConfidence(t *testing.T) {
 }
 
 func BenchmarkSolve(b *testing.B) {
-	m, err := Load("../../ctc_model.bin")
+	m, err := Load("../ctc_model.bin")
 	if err != nil {
 		b.Fatalf("nạp model CTC: %v", err)
 	}

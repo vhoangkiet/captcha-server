@@ -9,9 +9,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"captcha-server/go-server/ctc"
-	"captcha-server/go-server/infrastructure/license"
-	"captcha-server/go-server/protocol"
+	"captcha-server/ctc"
+	"captcha-server/infrastructure/license"
+	"captcha-server/protocol"
 )
 
 type ctcFixture struct {
@@ -21,7 +21,7 @@ type ctcFixture struct {
 }
 
 func TestCaptchaCTCEndToEnd(t *testing.T) {
-	model, err := ctc.Load("../../ctc_model.bin")
+	model, err := ctc.Load("../ctc_model.bin")
 	if err != nil {
 		t.Fatalf("load ctc: %v", err)
 	}

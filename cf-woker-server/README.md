@@ -125,7 +125,7 @@ cd ..
 
 ```bash
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" \
-  -o dist/forward-proxy.exe ./cf-woker-server/forward-proxy
+  -o dist/forward-proxy.exe ./go-server/forward-proxy
 ```
 
 - File chạy: `forward-proxy.exe` (~5 MB, không dependency).

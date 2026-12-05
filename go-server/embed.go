@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"os"
 
-	"captcha-server/go-server/ctc"
-	"captcha-server/go-server/mlp"
-	"captcha-server/go-server/ocr"
+	"captcha-server/ctc"
+	"captcha-server/mlp"
+	"captcha-server/ocr"
 )
 
 // Model được nhúng vào binary để double-click là chạy, không cần file kèm.

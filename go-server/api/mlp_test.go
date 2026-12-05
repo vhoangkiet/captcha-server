@@ -11,9 +11,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"captcha-server/go-server/infrastructure/license"
-	"captcha-server/go-server/mlp"
-	"captcha-server/go-server/protocol"
+	"captcha-server/infrastructure/license"
+	"captcha-server/mlp"
+	"captcha-server/protocol"
 )
 
 type mlpFixture struct {
@@ -23,7 +23,7 @@ type mlpFixture struct {
 }
 
 func TestCaptchaMLPEndToEnd(t *testing.T) {
-	model, err := mlp.Load("../../mlp_model.bin")
+	model, err := mlp.Load("../mlp_model.bin")
 	if err != nil {
 		t.Fatalf("load mlp: %v", err)
 	}

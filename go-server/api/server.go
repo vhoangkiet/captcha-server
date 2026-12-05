@@ -10,13 +10,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	"captcha-server/go-server/cnn"
-	"captcha-server/go-server/ctc"
-	"captcha-server/go-server/domain/subscription"
-	"captcha-server/go-server/domain/user"
-	"captcha-server/go-server/infrastructure/license"
-	"captcha-server/go-server/mlp"
-	"captcha-server/go-server/ocr"
+	"captcha-server/cnn"
+	"captcha-server/ctc"
+	"captcha-server/domain/subscription"
+	"captcha-server/domain/user"
+	"captcha-server/infrastructure/license"
+	"captcha-server/mlp"
+	"captcha-server/ocr"
 )
 
 // Config cấu hình server captcha.
@@ -43,17 +43,17 @@ type Config struct {
 
 // Server là captcha service chạy local.
 type Server struct {
-	cfg      Config
-	model    *ocr.Model
-	mlp      *mlp.Model
-	cnn      *cnn.Model
-	ctc      *ctc.Model
-	logger   *log.Logger
-	limiter  *ipLimiter
-	licenses       *license.Manager
-	users          user.Repository
-	subscriptions  subscription.Repository
-	started        time.Time
+	cfg           Config
+	model         *ocr.Model
+	mlp           *mlp.Model
+	cnn           *cnn.Model
+	ctc           *ctc.Model
+	logger        *log.Logger
+	limiter       *ipLimiter
+	licenses      *license.Manager
+	users         user.Repository
+	subscriptions subscription.Repository
+	started       time.Time
 
 	total  int64
 	solved int64
@@ -72,13 +72,13 @@ func New(cfg Config, model *ocr.Model, logger *log.Logger) *Server {
 		cfg.ReplyMode = "guess"
 	}
 	return &Server{
-		cfg:      cfg,
-		model:    model,
-		mlp:      cfg.MLP,
-		cnn:      cfg.CNN,
-		ctc:      cfg.CTC,
-		logger:   logger,
-		limiter:  newIPLimiter(cfg.RateLimitPerMin),
+		cfg:           cfg,
+		model:         model,
+		mlp:           cfg.MLP,
+		cnn:           cfg.CNN,
+		ctc:           cfg.CTC,
+		logger:        logger,
+		limiter:       newIPLimiter(cfg.RateLimitPerMin),
 		licenses:      cfg.Licenses,
 		users:         cfg.Users,
 		subscriptions: cfg.Subscriptions,

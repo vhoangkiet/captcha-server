@@ -13,7 +13,7 @@ type fixture struct {
 }
 
 func TestHoldout(t *testing.T) {
-	model, err := Load("../../mlp_model.bin")
+	model, err := Load("../mlp_model.bin")
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -82,7 +82,7 @@ func TestHoldout(t *testing.T) {
 // TestNew40 đánh giá trên 40 ảnh hoàn toàn chưa từng dùng để train.
 // Khác với TestHoldout (40 ảnh cũ nằm trong labels.json), đây là test sạch.
 func TestNew40(t *testing.T) {
-	model, err := Load("../../mlp_model.bin")
+	model, err := Load("../mlp_model.bin")
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -146,7 +146,7 @@ func TestNew40(t *testing.T) {
 }
 
 func TestUnsupportedLength(t *testing.T) {
-	model, err := Load("../../mlp_model.bin")
+	model, err := Load("../mlp_model.bin")
 	if err != nil {
 		t.Fatal(err)
 	}

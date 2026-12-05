@@ -9,7 +9,7 @@ import (
 
 func loadTestModel(t *testing.T) *Model {
 	t.Helper()
-	b, err := os.ReadFile("../../captcha.bin")
+	b, err := os.ReadFile("../captcha.bin")
 	if err != nil {
 		t.Fatalf("đọc captcha.bin: %v", err)
 	}

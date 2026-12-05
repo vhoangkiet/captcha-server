@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"captcha-server/go-server/domain/user"
+	"captcha-server/domain/user"
 )
 
 type userFile struct {
