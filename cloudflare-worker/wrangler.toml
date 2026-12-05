@@ -14,5 +14,10 @@ globs = ["**/*.bin"]
 type = "Data"
 fallthrough = true
 
+# Cấu hình mặc định; có thể override bằng dashboard hoặc `wrangler secret put`.
+[vars]
+MIN_CONFIDENCE = "0.6"
+REPLY_MODE = "guess"
+
 [observability]
 enabled = true

@@ -41,9 +41,34 @@ jobs:
       - name: go test
         run: go test ./... -count=1
 
+  worker:
+    name: worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: cloudflare-worker/package-lock.json
+
+      - name: npm ci
+        working-directory: cloudflare-worker
+        run: npm ci
+
+      - name: test
+        working-directory: cloudflare-worker
+        run: npm test
+
+      - name: bundle (dry-run)
+        working-directory: cloudflare-worker
+        run: npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/worker-dist"
+
   build:
     name: build ${{ matrix.target }}
-    needs: test
+    needs: [test, worker]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:

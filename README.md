@@ -360,6 +360,16 @@ Nếu muốn thay cả backend khác (`getDefaultData`, `_getFishing`, ...) thì
 trong `s6.java` / `vu.java` / các class tương ứng — nhưng hiện server này **chỉ** xử lý
 captcha, các action khác nên để nguyên `upxu.net`.
 
+## Bản Cloudflare Worker
+
+Có bản chạy hoàn toàn trên Cloudflare Workers bằng JavaScript (không cần Go/Python),
+cùng protocol AES và đã port đủ action: `deCaptcha`, `getDefaultData`,
+`getPeriodCaptcha`, `getFishing`, `getAvData`, `saveAvData`.
+Xem [`cloudflare-worker/README.md`](cloudflare-worker/README.md).
+
+Lưu ý: model chạy ~100 ms CPU/ảnh nên cần **Workers Paid**; gói Free chỉ có
+10 ms CPU/request và sẽ bị lỗi 1102 khi gửi dồn.
+
 ## Lưu ý
 
 - **Windows SmartScreen**: exe không ký số → *More info → Run anyway*. AV có thể báo nhầm.

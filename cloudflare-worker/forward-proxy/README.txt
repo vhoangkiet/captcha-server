@@ -49,7 +49,8 @@ LUU Y
 -----
 - Worker free chi hop voi captcha le te; gui don dap se bi loi 1102
   (Worker exceeded resource limits). Muon on dinh thi Workers Paid.
-- Worker hien co deCaptcha + getDefaultData; cac action khac chua port.
+- Worker da port du action: deCaptcha, getDefaultData, getPeriodCaptcha,
+  getFishing, getAvData, saveAvData.
 - Exe khong ky so, Windows SmartScreen co the hien:
   More info -> Run anyway.
 - Port 80 bi chiem (IIS, Skype...): tat dich vu do truoc.

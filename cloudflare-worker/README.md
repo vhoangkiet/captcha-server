@@ -157,17 +157,62 @@ Nếu vẫn 403, vào Cloudflare Dashboard → Security → Events, lọc host
 `captcha.kietvh.io.vn`, xem Ray ID; tạm tắt Bot Fight Mode / Browser Integrity
 Check hoặc tạo WAF skip rule cho host đó.
 
-## Chưa port
+## Action đã port
 
-PoC mới làm:
+Worker giờ xử lý đủ backend phụ của `captcha-server` (Go):
 
-- `deCaptcha`
-- `getDefaultData`
+| `msgType` | Key AES | Request | Response |
+|---|---|---|---|
+| `deCaptcha` | key thô | JSON (AES) | `{status, captcha/message}` |
+| `getDefaultData` | key thô | plain `"get"` | cấu hình auto |
+| `getPeriodCaptcha` | `md5hex("_getPeriodCaptcha")` | `{time,...}` | `{time, message}` |
+| `getFishing` | `md5hex("_getFishing")` | `{time,...}` | `{time, status, color2, message}` |
+| `getAvData` | `md5hex("_getAvData")` | `{time,...}` | `{time, english[], vietnam[]}` |
+| `saveAvData` | `md5hex("_saveAvData")` | `{time, question, answer, type}` | `{status:1}` |
 
-Các action còn lại (`getPeriodCaptcha`, `getFishing`, `getAvData`, `saveAvData`)
-chưa làm. Muốn thay hoàn toàn `captcha-server` thì port thêm từ
-`captcha-server/internal/api/game.go` (cần MD5 để derive key, Web Crypto không có
-MD5 sẵn).
+- `getPeriodCaptcha` / `getFishing` / `getAvData` echo đúng `time` (ms) client gửi.
+- `getAvData` base64 hoá `question`/`answer` bằng UTF-8 giống Go.
+- Web Crypto không có MD5 nên Worker dùng MD5 thuần JS (`src/md5.js`) để tạo key.
+- `deCaptcha` hỗ trợ `reply_mode` giống Go: `guess` (mặc định), `skip`/`collect`
+  (503, không gửi đáp án), `disable` (lỗi trả `status:0`). Worker không lưu được
+  sample ra đĩa; muốn thu mẫu thì chạy bản Go hoặc gắn R2/KV.
+
+## Cấu hình bằng biến môi trường
+
+Khai báo trong `wrangler.toml` mục `[vars]`, hoặc `npx wrangler secret put`
+cho giá trị nhạy cảm:
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `AES_KEY` | key của client | Key 16/24/32 byte; sai độ dài sẽ fallback key mặc định. |
+| `MIN_CONFIDENCE` | `0.6` | Ngưỡng gating CTC; thấp hơn → 503 (không gửi đáp án sai). |
+| `REPLY_MODE` | `guess` | `guess`, `skip`, `collect`, `disable`. |
+| `GAME_CONFIG` | — | JSON (camelCase) merge đè `getDefaultData` mặc định. |
+
+Ví dụ `GAME_CONFIG`:
+
+```json
+{"mainNoti":"Chúc bạn cày cuốc vui vẻ!","farmCodeData":{"quick-care":[27,0,0],"quick-buy-products":[43,1,2]}}
+```
+
+`GET /healthz` trả thêm `reply_mode`, `uptime_seconds`, `requests`, `solved`,
+`failed` và danh sách action.
+
+## Test
+
+```bash
+npm test        # MD5 + AES + payload action (không cần wrangler)
+npm run dev     # cửa sổ 1
+npm run smoke   # cửa sổ 2: gửi AES thật qua mọi action
+```
+
+`npm run smoke` kiểm tra `getDefaultData`, 4 action phụ (echo `time`, status,
+giải mã base64) và một captcha thật. Có thể trỏ vào Worker đã deploy:
+
+```bash
+WORKER_URL=https://captcha.kietvh.io.vn npm run smoke
+```
+
 
 ## Cấu trúc
 
@@ -175,8 +220,12 @@ MD5 sẵn).
 cloudflare-worker/
 ├── ctc_model.bin       # copy từ ../ctc_model.bin
 ├── src/model.js        # parse CTC1 + conv/pool/matmul + CTC decode + map từ→số
-├── src/index.js        # Worker: AES, routing, endpoints
+├── src/index.js        # Worker: routing, captcha, health
+├── src/md5.js          # MD5 thuần JS để derive key action phụ
+├── src/protocol.js     # AES-256-CBC + base64 + deriveKey
+├── src/game.js         # config + payload getDefaultData/getPeriodCaptcha/...
 ├── bench.mjs           # benchmark Node (cùng V8)
+├── test-actions.mjs    # test MD5/AES/payload, không cần wrangler
 ├── test-local.mjs      # gửi request AES tới wrangler dev
 ├── wrangler.toml
 └── package.json
