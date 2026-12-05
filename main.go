@@ -19,7 +19,8 @@ import (
 	"captcha-server/internal/cnn"
 	"captcha-server/internal/ctc"
 	"captcha-server/internal/hosts"
-	"captcha-server/internal/license"
+	"captcha-server/internal/infrastructure/persistence/json"
+	"captcha-server/internal/infrastructure/license"
 	"captcha-server/internal/mlp"
 	"captcha-server/internal/ocr"
 )
@@ -130,6 +131,15 @@ func main() {
 		fatal(fmt.Errorf("nạp licenses: %w", err))
 	}
 
+	usersRepo, err := jsonstore.NewUserRepository(resolve(base, "users.json"))
+	if err != nil {
+		fatal(fmt.Errorf("nạp users: %w", err))
+	}
+	subscriptionsRepo, err := jsonstore.NewSubscriptionRepository(resolve(base, "subscriptions.json"))
+	if err != nil {
+		fatal(fmt.Errorf("nạp subscriptions: %w", err))
+	}
+
 	bitmapCfg := ocr.Config{
 		Height:   cfg.Bitmap.Height,
 		InkChar:  cfg.Bitmap.InkChar[0],
@@ -144,6 +154,8 @@ func main() {
 		RateLimitPerMin: cfg.RateLimitPerMinute,
 		Bitmap:          bitmapCfg,
 		Licenses:        licenses,
+		Users:           usersRepo,
+		Subscriptions:   subscriptionsRepo,
 		Game:            cfg.Game,
 		ReplyMode:       cfg.ReplyMode,
 		MLP:             mlpModel,

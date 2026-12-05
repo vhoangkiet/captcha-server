@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"captcha-server/internal/ctc"
-	"captcha-server/internal/license"
+	"captcha-server/internal/infrastructure/license"
 	"captcha-server/internal/protocol"
 )
 

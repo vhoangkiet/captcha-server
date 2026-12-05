@@ -222,10 +222,13 @@ WORKER_URL=https://captcha.kietvh.io.vn npm run smoke
 cloudflare-worker/
 ├── ctc_model.bin       # copy từ ../ctc_model.bin
 ├── src/model.ts        # parse CTC1 + conv/pool/matmul + CTC decode + map từ→số
-├── src/index.ts        # Worker: routing, captcha, health
+├── src/index.ts        # Worker: routing, captcha, health, user info
 ├── src/md5.ts          # MD5 thuần TypeScript để derive key action phụ
 ├── src/protocol.ts     # AES-256-CBC + base64 + deriveKey
 ├── src/game.ts         # config + payload getDefaultData/getPeriodCaptcha/...
+├── src/domain/         # domain model + repository contract (user, subscription, license)
+├── src/application/    # use case: tính trạng thái kim cương
+├── src/infrastructure/ # storage in-memory seed từ env JSON
 ├── src/types.d.ts      # khai báo module *.bin
 ├── bench.ts            # benchmark Node (cùng V8)
 ├── test-actions.ts     # test MD5/AES/payload, không cần wrangler

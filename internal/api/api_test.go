@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"captcha-server/internal/license"
+	"captcha-server/internal/infrastructure/license"
 	"captcha-server/internal/ocr"
 	"captcha-server/internal/protocol"
 )

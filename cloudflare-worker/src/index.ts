@@ -12,12 +12,18 @@ import {
   makeGameConfig,
   type GameConfig,
 } from "./game";
+import { InMemoryUserRepository, InMemorySubscriptionRepository } from "./infrastructure/storage/in-memory";
+import { getUserInfo, parseSeed } from "./application/license-service";
+import type { User } from "./domain/user";
+import type { Subscription } from "./domain/subscription";
 
 interface Env {
   AES_KEY?: string;
   MIN_CONFIDENCE?: string;
   REPLY_MODE?: string;
   GAME_CONFIG?: string;
+  USERS_JSON?: string;
+  SUBSCRIPTIONS_JSON?: string;
 }
 
 type ReplyMode = "guess" | "skip" | "collect" | "disable";
@@ -209,6 +215,9 @@ export default {
     const cfg = readConfig(env);
     const url = new URL(request.url);
 
+    const usersRepo = new InMemoryUserRepository(parseSeed<User>(env?.USERS_JSON));
+    const subsRepo = new InMemorySubscriptionRepository(parseSeed<Subscription>(env?.SUBSCRIPTIONS_JSON));
+
     if (request.method === "OPTIONS") {
       return new Response(null, { headers: CORS_HEADERS });
     }
@@ -238,11 +247,19 @@ export default {
         status: "ok",
         endpoints: [
           "GET /healthz",
+          "GET /v1/user/info?username=ten_tk",
           "POST / hoặc /deCaptcha (body AES)",
           "POST / (msgType: getDefaultData)",
           "POST / (msgType: getPeriodCaptcha|getFishing|getAvData|saveAvData)",
         ],
       });
+    }
+
+    if (request.method === "GET" && url.pathname === "/v1/user/info") {
+      const username = (url.searchParams.get("username") || url.searchParams.get("user") || "").trim();
+      if (!username) return jsonReply({ error: "thiếu tham số username" }, 400);
+      const info = await getUserInfo(username, usersRepo, subsRepo);
+      return jsonReply(info);
     }
 
     if (request.method !== "POST") {

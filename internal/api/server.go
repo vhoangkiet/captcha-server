@@ -12,7 +12,9 @@ import (
 
 	"captcha-server/internal/cnn"
 	"captcha-server/internal/ctc"
-	"captcha-server/internal/license"
+	"captcha-server/internal/domain/subscription"
+	"captcha-server/internal/domain/user"
+	"captcha-server/internal/infrastructure/license"
 	"captcha-server/internal/mlp"
 	"captcha-server/internal/ocr"
 )
@@ -25,6 +27,8 @@ type Config struct {
 	RateLimitPerMin int
 	Bitmap          ocr.Config
 	Licenses        *license.Manager
+	Users           user.Repository
+	Subscriptions   subscription.Repository
 	Game            GameConfig
 	// MLP là model nhận dạng mới (ưu tiên nếu khác nil).
 	MLP *mlp.Model
@@ -46,8 +50,10 @@ type Server struct {
 	ctc      *ctc.Model
 	logger   *log.Logger
 	limiter  *ipLimiter
-	licenses *license.Manager
-	started  time.Time
+	licenses       *license.Manager
+	users          user.Repository
+	subscriptions  subscription.Repository
+	started        time.Time
 
 	total  int64
 	solved int64
@@ -73,8 +79,10 @@ func New(cfg Config, model *ocr.Model, logger *log.Logger) *Server {
 		ctc:      cfg.CTC,
 		logger:   logger,
 		limiter:  newIPLimiter(cfg.RateLimitPerMin),
-		licenses: cfg.Licenses,
-		started:  time.Now(),
+		licenses:      cfg.Licenses,
+		users:         cfg.Users,
+		subscriptions: cfg.Subscriptions,
+		started:       time.Now(),
 	}
 }
 

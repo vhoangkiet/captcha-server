@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"captcha-server/internal/license"
+	"captcha-server/internal/infrastructure/license"
 	"captcha-server/internal/mlp"
 	"captcha-server/internal/protocol"
 )
