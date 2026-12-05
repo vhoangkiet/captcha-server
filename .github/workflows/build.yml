@@ -55,19 +55,19 @@ jobs:
           cache-dependency-path: cf-woker-server/package-lock.json
 
       - name: npm ci
-        working-directory: cloudflare-worker
+        working-directory: cf-woker-server
         run: npm ci
 
       - name: typecheck
-        working-directory: cloudflare-worker
+        working-directory: cf-woker-server
         run: npm run typecheck
 
       - name: test
-        working-directory: cloudflare-worker
+        working-directory: cf-woker-server
         run: npm test
 
       - name: bundle (dry-run)
-        working-directory: cloudflare-worker
+        working-directory: cf-woker-server
         run: npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/worker-dist"
 
   build:
