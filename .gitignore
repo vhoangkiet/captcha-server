@@ -26,3 +26,9 @@ samples/
 Thumbs.db
 *.tmp
 .vscode/
+
+# Go build outputs
+go-server/captcha-server
+go-server/captcha-server.exe
+go-server/captcha-server-macos-arm64
+go-server/forward-proxy.exe
