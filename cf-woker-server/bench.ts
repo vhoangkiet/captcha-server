@@ -26,7 +26,7 @@ const model = loadModel(
 );
 
 const items = JSON.parse(
-  fs.readFileSync(path.join(here, "..", "internal", "ctc", "testdata", "samples.json"), "utf8"),
+  fs.readFileSync(path.join(here, "..", "go-server", "ctc", "testdata", "samples.json"), "utf8"),
 ) as Sample[];
 
 // warm-up

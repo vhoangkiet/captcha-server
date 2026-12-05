@@ -12,11 +12,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"captcha-server/internal/cnn"
-	"captcha-server/internal/ctc"
-	"captcha-server/internal/mlp"
-	"captcha-server/internal/ocr"
-	"captcha-server/internal/protocol"
+	"captcha-server/go-server/cnn"
+	"captcha-server/go-server/ctc"
+	"captcha-server/go-server/mlp"
+	"captcha-server/go-server/ocr"
+	"captcha-server/go-server/protocol"
 )
 
 // handleCaptcha là endpoint chính mà u3.java gọi lên.

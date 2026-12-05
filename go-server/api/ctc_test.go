@@ -9,9 +9,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"captcha-server/internal/ctc"
-	"captcha-server/internal/infrastructure/license"
-	"captcha-server/internal/protocol"
+	"captcha-server/go-server/ctc"
+	"captcha-server/go-server/infrastructure/license"
+	"captcha-server/go-server/protocol"
 )
 
 type ctcFixture struct {

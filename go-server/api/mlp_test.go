@@ -11,9 +11,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"captcha-server/internal/infrastructure/license"
-	"captcha-server/internal/mlp"
-	"captcha-server/internal/protocol"
+	"captcha-server/go-server/infrastructure/license"
+	"captcha-server/go-server/mlp"
+	"captcha-server/go-server/protocol"
 )
 
 type mlpFixture struct {

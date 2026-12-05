@@ -365,7 +365,7 @@ captcha, các action khác nên để nguyên `upxu.net`.
 Có bản chạy hoàn toàn trên Cloudflare Workers bằng TypeScript (không cần Go/Python),
 cùng protocol AES và đã port đủ action: `deCaptcha`, `getDefaultData`,
 `getPeriodCaptcha`, `getFishing`, `getAvData`, `saveAvData`.
-Xem [`cloudflare-worker/README.md`](cloudflare-worker/README.md).
+Xem [`cf-woker-server/README.md`](cf-woker-server/README.md).
 
 Lưu ý: model chạy ~100 ms CPU/ảnh nên cần **Workers Paid**; gói Free chỉ có
 10 ms CPU/request và sẽ bị lỗi 1102 khi gửi dồn.

@@ -23,7 +23,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const base = process.env.WORKER_URL || "http://127.0.0.1:8787";
 const RAW_KEY = "k5NZbgYM1FCYJfFzBqkWiuRIpKQ2rWgb";
 const items = JSON.parse(
-  fs.readFileSync(path.join(here, "..", "internal", "ctc", "testdata", "samples.json"), "utf8"),
+  fs.readFileSync(path.join(here, "..", "go-server", "ctc", "testdata", "samples.json"), "utf8"),
 ) as CaptchaSample[];
 
 function keyFor(action: string): string {

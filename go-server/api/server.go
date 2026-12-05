@@ -10,13 +10,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	"captcha-server/internal/cnn"
-	"captcha-server/internal/ctc"
-	"captcha-server/internal/domain/subscription"
-	"captcha-server/internal/domain/user"
-	"captcha-server/internal/infrastructure/license"
-	"captcha-server/internal/mlp"
-	"captcha-server/internal/ocr"
+	"captcha-server/go-server/cnn"
+	"captcha-server/go-server/ctc"
+	"captcha-server/go-server/domain/subscription"
+	"captcha-server/go-server/domain/user"
+	"captcha-server/go-server/infrastructure/license"
+	"captcha-server/go-server/mlp"
+	"captcha-server/go-server/ocr"
 )
 
 // Config cấu hình server captcha.

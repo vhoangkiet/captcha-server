@@ -43,7 +43,7 @@ Custom domain: **`captcha.kietvh.io.vn`** (DNS + HTTP + HTTPS đều OK).
 ## Chạy local
 
 ```bash
-cd cloudflare-worker
+cd cf-woker-server
 npm install
 npm run dev          # http://localhost:8787
 ```
@@ -63,7 +63,7 @@ npm run smoke
 ## Deploy
 
 ```bash
-cd cloudflare-worker
+cd cf-woker-server
 npx wrangler login
 npm run deploy
 ```
@@ -125,7 +125,7 @@ cd ..
 
 ```bash
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" \
-  -o dist/forward-proxy.exe ./cloudflare-worker/forward-proxy
+  -o dist/forward-proxy.exe ./cf-woker-server/forward-proxy
 ```
 
 - File chạy: `forward-proxy.exe` (~5 MB, không dependency).
@@ -219,7 +219,7 @@ WORKER_URL=https://captcha.kietvh.io.vn npm run smoke
 ## Cấu trúc
 
 ```
-cloudflare-worker/
+cf-woker-server/
 ├── ctc_model.bin       # copy từ ../ctc_model.bin
 ├── src/model.ts        # parse CTC1 + conv/pool/matmul + CTC decode + map từ→số
 ├── src/index.ts        # Worker: routing, captcha, health, user info

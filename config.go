@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"captcha-server/internal/api"
-	"captcha-server/internal/protocol"
+	"captcha-server/go-server/api"
+	"captcha-server/go-server/protocol"
 )
 
 type bitmapConfig struct {

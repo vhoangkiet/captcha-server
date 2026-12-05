@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	"captcha-server/internal/infrastructure/license"
-	"captcha-server/internal/ocr"
-	"captcha-server/internal/protocol"
+	"captcha-server/go-server/infrastructure/license"
+	"captcha-server/go-server/ocr"
+	"captcha-server/go-server/protocol"
 )
 
 func newTestServer(t *testing.T) *httptest.Server {

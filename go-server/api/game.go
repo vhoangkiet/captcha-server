@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"strings"
 
-	"captcha-server/internal/protocol"
+	"captcha-server/go-server/protocol"
 )
 
 // AvItem là 1 cặp từ của cô giáo (chưa base64).

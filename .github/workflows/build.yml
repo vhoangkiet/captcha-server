@@ -52,7 +52,7 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: cloudflare-worker/package-lock.json
+          cache-dependency-path: cf-woker-server/package-lock.json
 
       - name: npm ci
         working-directory: cloudflare-worker
@@ -115,9 +115,9 @@ jobs:
           GOOS: windows
           GOARCH: amd64
         run: |
-          go build -trimpath -ldflags "-s -w" -o dist/forward-proxy.exe ./cloudflare-worker/forward-proxy
-          cp cloudflare-worker/forward-proxy/forward-proxy.bat dist/
-          cp cloudflare-worker/forward-proxy/README.txt dist/forward-proxy-README.txt
+          go build -trimpath -ldflags "-s -w" -o dist/forward-proxy.exe ./cf-woker-server/forward-proxy
+          cp cf-woker-server/forward-proxy/forward-proxy.bat dist/
+          cp cf-woker-server/forward-proxy/README.txt dist/forward-proxy-README.txt
 
       - name: upload forward proxy
         if: matrix.target == 'windows-amd64'

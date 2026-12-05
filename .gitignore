@@ -1,13 +1,28 @@
-dist/
-data/
-logs/
-samples/
+
+cf-woker-server/.dev.vars
+cf-woker-server/dist/
+cf-woker-server/node_modules/
+cf-woker-server/.wrangler/
 config.json
+coverage.*
+data/
+dist/
+.DS_Store
+.env
+.env.*
+!.env.example
+# Go
+.idea/
 *.log
-*.tmp
-__pycache__/
+logs/
+# Node / env
+npm-debug.log*
+# OS / editor
+*.out
 *.pyc
-cloudflare-worker/node_modules/
-cloudflare-worker/.wrangler/
-cloudflare-worker/dist/
-cloudflare-worker/.dev.vars
+__pycache__/
+samples/
+*.test
+Thumbs.db
+*.tmp
+.vscode/
