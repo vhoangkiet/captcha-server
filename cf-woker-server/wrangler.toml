@@ -3,21 +3,45 @@ main = "src/index.ts"
 compatibility_date = "2026-07-15"
 workers_dev = true
 
-# Custom domain: tạo DNS record + route cho Worker.
 routes = [
   { pattern = "captcha.kietvh.io.vn", custom_domain = true }
 ]
 
-# Import file .bin thành ArrayBuffer (model CTC).
 [[rules]]
 globs = ["**/*.bin"]
 type = "Data"
 fallthrough = true
 
-# Cấu hình mặc định; có thể override bằng dashboard hoặc `wrangler secret put`.
+[[d1_databases]]
+binding = "DB"
+database_name = "captcha-saas"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[assets]
+directory = "./web/dist"
+binding = "ASSETS"
+run_worker_first = true
+# Worker map /, /app, /admin -> clean path; Assets tự resolve .html.
+# Không request /index.html trực tiếp để tránh redirect loop.
+html_handling = "auto-trailing-slash"
+
+[triggers]
+crons = ["*/10 * * * *"]
+
 [vars]
+ENVIRONMENT = "production"
+REQUIRE_AUTH = "true"
 MIN_CONFIDENCE = "0.6"
 REPLY_MODE = "guess"
+PUBLIC_BASE_URL = "https://captcha.kietvh.io.vn"
+USER_INFO_DEFAULT_DAYS = "0"
+ORDER_TTL_MINUTES = "1440"
+SESSION_TTL_DAYS = "30"
+SEPAY_AUTH_MODE = "hmac"
+BANK_ID = "MB"
+BANK_TEMPLATE = "compact2"
+TRIAL_ENABLED = "true"
+REGISTRATION_ENABLED = "true"
 
 [observability]
 enabled = true

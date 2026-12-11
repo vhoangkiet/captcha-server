@@ -1,4 +1,18 @@
-# Captcha Server (Go)
+# Captcha Server
+
+> **SaaS bán captcha (Cloudflare Worker) — ưu tiên hiện tại**
+>
+> Bản `cf-woker-server/` đã được nâng cấp thành server trả phí: D1, tài khoản, gói,
+> API key, quota ngày/tháng/phút, đơn hàng, VietQR, SePay webhook, admin dashboard,
+> landing + user dashboard. Frontend React + Vite + Tailwind v4 + shadcn/ui,
+> font Be Vietnam Pro. Xem:
+> [`docs/CF_SAAS_PLAN.md`](docs/CF_SAAS_PLAN.md),
+> [`docs/CF_SAAS_DEPLOY.md`](docs/CF_SAAS_DEPLOY.md),
+> [`docs/CF_SAAS_API.md`](docs/CF_SAAS_API.md),
+> [`docs/CF_CLIENT_APIKEY.md`](docs/CF_CLIENT_APIKEY.md),
+> [`docs/CF_SELLING.md`](docs/CF_SELLING.md).
+>
+> Go server bên dưới vẫn giữ nguyên cho nhu cầu chạy local/offline.
 
 Server captcha offline chạy localhost, thay cho `http://upxu.net` ở endpoint `deCaptcha`.
 Nhận đúng protocol mã hoá của client J2ME (AES-256-CBC + base64), giải captcha bằng

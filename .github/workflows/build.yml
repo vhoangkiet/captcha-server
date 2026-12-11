@@ -52,11 +52,21 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: cf-woker-server/package-lock.json
+          cache-dependency-path: |
+            cf-woker-server/package-lock.json
+            cf-woker-server/web/package-lock.json
 
       - name: npm ci
         working-directory: cf-woker-server
         run: npm ci
+
+      - name: web npm ci
+        working-directory: cf-woker-server/web
+        run: npm ci
+
+      - name: web build
+        working-directory: cf-woker-server/web
+        run: npm run build
 
       - name: typecheck
         working-directory: cf-woker-server
@@ -69,6 +79,32 @@ jobs:
       - name: bundle (dry-run)
         working-directory: cf-woker-server
         run: npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/worker-dist"
+
+      - name: e2e local D1
+        working-directory: cf-woker-server
+        run: |
+          cat > .dev.vars <<'EOF'
+          ENVIRONMENT=development
+          REQUIRE_AUTH=true
+          AES_KEY=k5NZbgYM1FCYJfFzBqkWiuRIpKQ2rWgb
+          BOOTSTRAP_TOKEN=dev-bootstrap
+          SEPAY_WEBHOOK_SECRET=whsec_dev
+          SEPAY_AUTH_MODE=hmac
+          USER_INFO_DEFAULT_DAYS=30
+          BANK_ID=MB
+          BANK_ACCOUNT_NO=0123456789
+          BANK_ACCOUNT_NAME=NGUYEN VAN A
+          BANK_TEMPLATE=compact2
+          PUBLIC_BASE_URL=http://127.0.0.1:8787
+          EOF
+          npm run db:migrate:local
+          npx wrangler dev --local --port 8787 > /tmp/wrangler-e2e.log 2>&1 &
+          for i in $(seq 1 40); do
+            if curl -sf http://127.0.0.1:8787/healthz >/dev/null; then break; fi
+            sleep 1
+          done
+          npm run test:saas
+          pkill -f 'wrangler dev --local --port 8787' || true
 
   build:
     name: build ${{ matrix.target }}

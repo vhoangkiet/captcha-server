@@ -32,3 +32,7 @@ go-server/captcha-server
 go-server/captcha-server.exe
 go-server/captcha-server-macos-arm64
 go-server/forward-proxy.exe
+
+# React frontend (cf-woker-server/web)
+cf-woker-server/web/node_modules/
+cf-woker-server/web/dist/

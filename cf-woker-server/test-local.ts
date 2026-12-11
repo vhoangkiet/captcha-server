@@ -97,9 +97,12 @@ for (const c of cases) {
 }
 
 // Captcha: kiểm tra giải đúng (nếu không bị gating).
+// Đặt SMOKE_API_KEY để test chế độ SaaS có auth.
 const item = items[0];
 const t0 = performance.now();
-res = await post("deCaptcha", encrypt({ captchaText: item.bitmap, userName: "test" }));
+const smokePayload: Record<string, unknown> = { captchaText: item.bitmap, userName: "test" };
+if (process.env.SMOKE_API_KEY) smokePayload.apiKey = process.env.SMOKE_API_KEY;
+res = await post("deCaptcha", encrypt(smokePayload));
 const ms = (performance.now() - t0).toFixed(1);
 if (res.status === 200) {
   out = decrypt(res.text);

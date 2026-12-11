@@ -45,7 +45,8 @@ Custom domain: **`captcha.kietvh.io.vn`** (DNS + HTTP + HTTPS đều OK).
 ```bash
 cd cf-woker-server
 npm install
-npm run dev          # http://localhost:8787
+npm run web:install  # cài React/Vite/shadcn
+npm run dev          # build web + chạy http://localhost:8787
 ```
 
 Test nhanh:
@@ -202,7 +203,7 @@ Ví dụ `GAME_CONFIG`:
 
 ```bash
 npm run typecheck  # tsc --noEmit cho toàn bộ Worker + script
-npm test           # MD5 + AES + payload action (không cần wrangler)
+npm test           # MD5/AES/payload + SaaS unit/billing (không cần wrangler)
 npm run dev        # cửa sổ 1
 npm run smoke      # cửa sổ 2: gửi AES thật qua mọi action
 npm run bench      # benchmark model CTC trên 100 fixture
@@ -212,8 +213,11 @@ npm run bench      # benchmark model CTC trên 100 fixture
 giải mã base64) và một captcha thật. Có thể trỏ vào Worker đã deploy:
 
 ```bash
-WORKER_URL=https://captcha.kietvh.io.vn npm run smoke
+WORKER_URL=https://captcha.kietvh.io.vn SMOKE_API_KEY=cap_... npm run smoke
 ```
+
+Khi `REQUIRE_AUTH=true`, đặt `SMOKE_API_KEY` để test captcha có auth; nếu không,
+captcha sẽ trả `AUTH_REQUIRED` (các action game vẫn chạy).
 
 
 ## Cấu trúc
@@ -221,26 +225,86 @@ WORKER_URL=https://captcha.kietvh.io.vn npm run smoke
 ```
 cf-woker-server/
 ├── ctc_model.bin       # copy từ ../ctc_model.bin
+├── migrations/         # D1 schema + seed (0001_init, 0002_seed)
+├── web/                # React + Vite + Tailwind v4 + shadcn/ui
+│   ├── src/pages/      # landing, app, admin
+│   ├── src/components/ # shadcn + custom components
+│   └── public/fonts/   # Be Vietnam Pro + IBM Plex Mono (self-host)
+├── web/dist/           # build output, Workers Assets serve thư mục này
 ├── src/model.ts        # parse CTC1 + conv/pool/matmul + CTC decode + map từ→số
-├── src/index.ts        # Worker: routing, captcha, health, user info
+├── src/index.ts        # Worker entry: routing, captcha, API, cron
+├── src/config.ts       # đọc env, validate
+├── src/lib/            # crypto, time, ids, http, validate, log
+├── src/domain/         # user, apikey, subscription, billing, usage, audit, settings
+├── src/application/    # auth, api-key, quota, order, activation, sepay, admin, stats
+├── src/infrastructure/d1/ # repository D1
+├── src/http/           # router, middleware, routes
 ├── src/md5.ts          # MD5 thuần TypeScript để derive key action phụ
 ├── src/protocol.ts     # AES-256-CBC + base64 + deriveKey
 ├── src/game.ts         # config + payload getDefaultData/getPeriodCaptcha/...
-├── src/domain/         # domain model + repository contract (user, subscription, license)
-├── src/application/    # use case: tính trạng thái kim cương
-├── src/infrastructure/ # storage in-memory seed từ env JSON
 ├── src/types.d.ts      # khai báo module *.bin
 ├── bench.ts            # benchmark Node (cùng V8)
-├── test-actions.ts     # test MD5/AES/payload, không cần wrangler
+├── test-actions.ts     # test MD5/AES/payload
+├── test-saas-unit.ts   # test crypto/time/validate
+├── test-saas-billing.ts# test order code/memo/HMAC
 ├── test-local.ts       # gửi request AES tới wrangler dev
 ├── forward-upxu-to-worker.ts
+├── .dev.vars.example
 ├── tsconfig.json
 ├── wrangler.toml
 └── package.json
 ```
 
+Tài liệu SaaS: `../docs/CF_SAAS_PLAN.md`, `../docs/CF_SAAS_DEPLOY.md`,
+`../docs/CF_SAAS_API.md`, `../docs/CF_CLIENT_APIKEY.md`, `../docs/CF_SELLING.md`.
+
 Khi model thay đổi, copy lại:
 
 ```bash
 cp ../ctc_model.bin ./ctc_model.bin
+```
+
+## SaaS mode (tài khoản, gói, thanh toán)
+
+Bản `cf-woker-server` hiện hỗ trợ chế độ SaaS đầy đủ trên Cloudflare Workers:
+
+- **D1 (SQLite)**: users, sessions, api_keys, plans, subscriptions, orders, usage_counters,
+  usage_daily, audit_logs, settings, webhook_events.
+- **Auth**: session cookie opaque (hash trong D1), PBKDF2 210k vòng.
+- **API key**: `cap_` + 24 byte random, chỉ lưu SHA-256, plaintext hiện 1 lần, gắn `bound_username`.
+- **Admin**: cùng bảng `users` (role admin), bootstrap bằng token một lần; trang `/admin`.
+- **Web UI**: React + Vite + Tailwind v4 + shadcn/ui, font Be Vietnam Pro; landing `/`,
+  dashboard khách `/app`, admin `/admin` (Workers Static Assets từ `web/dist`).
+- **Thanh toán**: chuyển khoản + VietQR; SePay webhook tự xác nhận; admin xác nhận tay.
+- **Cron**: mỗi 10 phút hết hạn đơn/session, dọn audit/webhook events.
+
+Biến môi trường quan trọng:
+
+- `REQUIRE_AUTH=false` cho local/smoke test (không bắt buộc key).
+- `REQUIRE_AUTH=true` cho production (bắt buộc API key cho captcha).
+
+Tài liệu chi tiết:
+
+- Deploy: `docs/CF_SAAS_DEPLOY.md`
+- API: `docs/CF_SAAS_API.md`
+- Client J2ME gửi apiKey: `docs/CF_CLIENT_APIKEY.md`
+- Vận hành/bán hàng: `docs/CF_SELLING.md`
+- Plan gốc: `docs/CF_SAAS_PLAN.md`
+
+Lệnh nhanh (local):
+
+```bash
+cd cf-woker-server
+npm install
+npm run web:install
+npm run db:migrate:local
+npm run dev          # build web + http://localhost:8787
+npm run test:saas    # terminal khác, sau khi dev + REQUIRE_AUTH=true
+```
+
+Production:
+
+```bash
+npm run db:migrate:remote
+npm run deploy
 ```
